@@ -20,12 +20,23 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-stonecutter {
-    create(rootProject) {
-        // See https://stonecutter.kikugie.dev/wiki/start/#choosing-minecraft-versions
-        versions("1.21.1", "1.21.11", "26.2", "26.3")
-        vcsVersion = "26.3"
-    }
+rootProject.name = "lock-essentials"
+
+val submods = listOf("core", "hud", "overlays", "inventory", "tweaks")
+for (name in submods) {
+    include(name)
+    project(":$name").projectDir.mkdirs()
 }
 
-rootProject.name = "Template Fabric"
+stonecutter {
+    create(rootProject) {
+        versions("26.3", "26.4")
+        vcsVersion = "26.3"
+    }
+    for (name in submods) {
+        create(":$name") {
+            versions("26.3", "26.4")
+            vcsVersion = "26.3"
+        }
+    }
+}

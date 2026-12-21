@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.lockjinns.hud.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientPacketListenerPickupMixin",
+    "FoodDataMixin",
+    "GuiRendererFogMixin",
+    "HudMixin",
+    "LocatorBarMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

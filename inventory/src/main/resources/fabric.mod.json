@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "lock-inventory",
+  "version": "${version}",
+  "name": "Lock's Inventory",
+  "description": "Inventory and container quality-of-life enhancements.",
+  "authors": [
+    "LockJinns"
+  ],
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "com.lockjinns.inventory.client.LockInventoryClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "lock-inventory.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

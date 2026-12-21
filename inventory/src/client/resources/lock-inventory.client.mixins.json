@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.lockjinns.inventory.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractContainerScreenSortingMixin",
+    "AbstractContainerScreenTooltipMixin",
+    "ClientPacketListenerMixin",
+    "LocalPlayerDropMixin",
+    "MouseHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

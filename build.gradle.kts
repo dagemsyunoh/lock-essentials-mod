@@ -1,71 +1,80 @@
 plugins {
-    // This plugin applies the correct loom variant based on the Minecraft version
     id("dev.kikugie.loom-back-compat")
 }
 
-// DO NOT set group = ...!
-version = "${sc.properties["mod.version"]}+${sc.current.version}"
-base.archivesName = sc.properties["mod.id"]
+val subModNames: List<String> = listOf("core", "hud", "overlays", "inventory", "tweaks")
+val parentName: String = project.parent?.name ?: rootProject.name
+val isSubMod: Boolean = parentName in subModNames
+val moduleArchiveName: String = if (isSubMod) "lock-$parentName" else sc.properties["mod.id"]
+val mcVer: String = sc.current.version
 
-val requiredJava: JavaVersion = when {
-    sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
-    sc.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
-    sc.current.parsed >= "1.18" -> JavaVersion.VERSION_17
-    sc.current.parsed >= "1.17" -> JavaVersion.VERSION_16
-    else -> JavaVersion.VERSION_1_8
-}
+version = "${sc.properties["mod.version"]}+mc$mcVer"
+base.archivesName = moduleArchiveName
 
-// This can be used for publishing on Modrinth and Curseforge
-val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releases")
-    ?.asList().orEmpty().map { it.toString() }
+val requiredJava = JavaVersion.VERSION_25
 
 repositories {
-    /**
-     * Restricts dependency search of the given [groups] to the [maven URL][url],
-     * improving the setup speed.
-     */
     fun strictMaven(url: String, alias: String, vararg groups: String) = exclusiveContent {
         forRepository { maven(url) { name = alias } }
         filter { groups.forEach(::includeGroup) }
     }
-    strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
-    strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
-}
-
-dependencies {
-    /**
-     * Fetches only the required Fabric API modules to not waste time downloading all of them for each version.
-     * @see <a href="https://github.com/FabricMC/fabric">List of Fabric API modules</a>
-     */
-    fun fapi(vararg modules: String) {
-        for (it in modules) modImplementation(fabricApi.module(it, sc.properties["deps.fabric_api"]))
-    }
-
-    minecraft("com.mojang:minecraft:${sc.current.version}")
-    // Applies Mojang Mappings on obfuscated versions
-    loomx.applyMojangMappings()
-
-    // Use `mod{dependency type}` even on 26.1+ - loom-back-compat converts them
-    modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
-    fapi("fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0")
+    strictMaven("https://cursemaven.com", "CurseForge", "curse.maven")
+    strictMaven("https://modrinth.com", "Modrinth", "maven.modrinth")
 }
 
 loom {
-    fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json") // Useful for interface injection
-    accessWidenerPath = sc.process(
-        rootProject.file("src/main/resources/template.ct"),
-        "build/processed.ct"
-    )
+    splitEnvironmentSourceSets()
+
+    val modRootDir = if (isSubMod) rootProject.file(parentName) else rootProject.projectDir
+    fabricModJsonPath = File(modRootDir, "src/main/resources/fabric.mod.json")
+
+    mods {
+        register(moduleArchiveName) {
+            sourceSet(sourceSets["main"])
+            sourceSet(sourceSets["client"])
+        }
+    }
 
     decompilerOptions.named("vineflower") {
-        options.put("mark-corresponding-synthetics", "1") // Adds names to lambdas - useful for mixins
+        options.put("mark-corresponding-synthetics", "1")
     }
 
     runConfigs.all {
         preferGradleTask = true
-        generateRunConfig = true
-        runDirectory = rootProject.file("run") // Shares the run directory between versions
-        jvmArguments.add("-Dmixin.debug.export=true") // Exports transformed classes for debugging
+        generateRunConfig = !isSubMod
+        runDirectory = rootProject.file("run")
+        jvmArguments.add("-Dmixin.debug.export=true")
+        if (!isSubMod && name == "client") {
+            programArguments.addAll("--username", "LockJinns")
+        }
+    }
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:$mcVer")
+    loomx.applyMojangMappings()
+
+    modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+    compileOnly("com.google.j2objc:j2objc-annotations:3.0.0")
+
+    if (isSubMod && parentName != "core") {
+        evaluationDependsOn(":core")
+        evaluationDependsOn(":core:$mcVer")
+        val coreProj = rootProject.project(":core:$mcVer")
+        implementation(coreProj)
+        "clientImplementation"(coreProj.sourceSets["client"].output)
+    }
+
+    if (!isSubMod) {
+        for (sub in subModNames) {
+            evaluationDependsOn(":$sub")
+            evaluationDependsOn(":$sub:$mcVer")
+            val subProj = rootProject.project(":$sub:$mcVer")
+            implementation(subProj)
+            "clientImplementation"(subProj.sourceSets["client"].output)
+            include(subProj)
+        }
     }
 }
 
@@ -82,39 +91,83 @@ java {
 
 tasks {
     processResources {
-        fun MutableMap<String, String>.register(key: String, value: String) {
-            inputs.property(key, value)
-            set(key, value)
-        }
+        val archiveName = moduleArchiveName
+        val modName = sc.properties["mod.name"]
+        val modVer = project.version.toString()
+        val mcCompat = sc.properties["mod.mc_compat"]
+        val loaderVer = Regex("\\d+\\.\\d+").find(sc.properties["deps.fabric_loader"])!!.value
 
-        val props = buildMap {
-            register("id", sc.properties["mod.id"])
-            register("name", sc.properties["mod.name"])
-            register("version", sc.properties["mod.version"])
-            register("minecraft", sc.properties["mod.mc_compat"])
-            register("loader", Regex("\\d+\\.\\d+").find(sc.properties["deps.fabric_loader"])!!.value)
-        }
+        inputs.property("version", modVer)
+        inputs.property("minecraft_version", mcCompat)
+        inputs.property("id", archiveName)
+        inputs.property("name", modName)
+        inputs.property("minecraft", mcCompat)
+        inputs.property("loader", loaderVer)
 
-        filesMatching("fabric.mod.json") { expand(props) }
+        filesMatching("fabric.mod.json") {
+            expand(
+                "version" to modVer,
+                "minecraft_version" to mcCompat,
+                "id" to archiveName,
+                "name" to modName,
+                "minecraft" to mcCompat,
+                "loader" to loaderVer
+            )
+        }
 
         val mixinJava = "JAVA_${requiredJava.majorVersion}"
         filesMatching("*.mixins.json") { expand("java" to mixinJava) }
     }
 
-    // Includes the license file in the built mod
-    withType<Jar> {
-        val name = sc.properties["mod.id"]
-        inputs.property("mod_id", name)
-        from("../../LICENSE") { rename { "$it-$name" } }
+    val targetLibsDir = if (isSubMod) {
+        rootProject.layout.projectDirectory.dir("$parentName/build/libs")
+    } else {
+        rootProject.layout.projectDirectory.dir("build/libs")
     }
 
-    register<Copy>("buildAndCollect") {
-        group = "build"
-        description = "Builds mod jars and copies results to `build/libs/{mod version}/`"
+    withType<Jar> {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        destinationDirectory.set(targetLibsDir)
 
-        inputs.property("version", sc.properties["mod.version"])
-        // loomx.mod(Sources)Jar returns the jar task for the applied loom variant
-        from(loomx.modJar.flatMap { it.archiveFile }, loomx.modSourcesJar.flatMap { it.archiveFile })
-        into(rootProject.layout.buildDirectory.file("libs/${sc.properties["mod.version"]}"))
+        val archiveName = moduleArchiveName
+        from(sourceSets["client"].output)
+        val licenseFile = rootProject.file("LICENSE")
+        if (licenseFile.exists()) {
+            from(licenseFile) { rename { "${it}_$archiveName" } }
+        }
+    }
+
+    named<org.gradle.jvm.tasks.Jar>("jar") {
+        destinationDirectory.set(targetLibsDir)
+    }
+
+    named<org.gradle.jvm.tasks.Jar>("sourcesJar") {
+        destinationDirectory.set(targetLibsDir)
+    }
+
+    val collectTask = register<Copy>("copyJarsToOut") {
+        group = "build"
+        description = "Builds mod jars and copies results to root `out/{mc version}/`"
+        outputs.upToDateWhen { false }
+
+        from(project.tasks.named("jar"))
+
+        if (!isSubMod) {
+            for (sub in subModNames) {
+                val subProj = rootProject.project(":$sub:$mcVer")
+                from(subProj.tasks.named("jar"))
+            }
+        }
+
+        into(rootProject.layout.projectDirectory.dir("out/$mcVer"))
+    }
+
+    named("build") {
+        finalizedBy(collectTask)
+        if (!isSubMod) {
+            for (sub in subModNames) {
+                dependsOn(":$sub:$mcVer:build")
+            }
+        }
     }
 }

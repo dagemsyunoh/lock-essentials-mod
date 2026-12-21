@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "package": "com.lockjinns.tweaks.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "BoatItemInteractionsMixin",
+    "BoatView360Mixin",
+    "CameraFreecamMixin",
+    "FreecamInputFreezeMixin",
+    "FreecamInteractionMixin",
+    "FreecamPlayerControlMixin",
+    "GameRendererFreecamMixin",
+    "GameRendererZoomMixin",
+    "GuiFreecamHudMixin",
+    "LightmapFullbrightMixin",
+    "LivingEntityFullbrightMixin",
+    "MouseHandlerZoomMixin",
+    "PassiveShieldDamageMixin",
+    "PassiveShieldRenderMixin",
+    "ShieldBorderOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixins": [
+    "ShieldGuiCacheMixin"
+  ]
+}
