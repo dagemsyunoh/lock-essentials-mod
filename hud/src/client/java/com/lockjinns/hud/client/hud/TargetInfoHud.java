@@ -34,7 +34,6 @@ import java.util.*;
 
 //? if >=26.4 {
 /*import net.minecraft.client.gui.GuiPipeline;
-import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 *///?} else {
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -3441,6 +3440,9 @@ public class TargetInfoHud {
         renderEntityPortraitBox(graphics, x, y, size, living, null);
     }
 
+    private static java.lang.reflect.Field entityVehicleField = null;
+    private static boolean entityVehicleFieldChecked = false;
+
     public static void renderEntityPortraitBox(GuiGraphicsExtractor graphics, int x, int y, int size, LivingEntity living, String explicitKey) {
         drawPortraitFrame(graphics, x, y, size, size);
         HudConfig cfg = HudConfig.INSTANCE;
@@ -3514,9 +3516,7 @@ public class TargetInfoHud {
             int rawDrop = Math.max(Math.round(3.0f * effectiveScale), Math.round((eyeHeight - 0.65f) * scaledEntityFloat * 1.18f));
             extraBottomDrop = Math.min(rawDrop, Math.round(36.0f * effectiveScale));
         }
-        if (renderEntity.isPassenger()) {
-            renderShiftY -= Math.round(scaledEntityFloat * 0.55f);
-        }
+        // Keep standing placement even when riding a boat/minecart
         EntityPortraitConfig.PortraitOverride custom =
                 EntityPortraitConfig.getOverrideByKey(resolvedKey);
         if (custom != null) {
@@ -3544,6 +3544,7 @@ public class TargetInfoHud {
         float savedHeadRotO = renderEntity.yHeadRotO;
         float savedXRot = renderEntity.getXRot();
         float savedXRotO = renderEntity.xRotO;
+        Entity savedVehicle = detachVehicleForPortrait(renderEntity);
         if (isDragon) {
             float dragonLookYaw = 5.0f + (custom != null ? custom.lookX : 0.0f);
             renderEntity.yBodyRot = dragonLookYaw;
@@ -3559,12 +3560,14 @@ public class TargetInfoHud {
         }
         try {
             //? if >=26.4 {
-            /*EntityPortraitWidget.extractEntityInInventoryFollowsMouse(
+            /*extractPortraitEntityFixedLook(
                     graphics,
                     screenBoxX1 + (isDragon ? 0 : renderShiftX),
                     screenBoxY1 + renderShiftY,
                     screenBoxX2 + (isDragon ? (renderShiftX * 2) : renderShiftX),
                     screenBoxY2 + renderShiftY + extraBottomDrop,
+                    scaledEntityFloat,
+                    (isDragon || isLargeFlyer) ? -1.2f : 0.0625f,
                     fixedLookX,
                     fixedLookY,
                     renderEntity
@@ -3584,6 +3587,7 @@ public class TargetInfoHud {
             );
             //?}
         } finally {
+            restoreVehicleForPortrait(renderEntity, savedVehicle);
             if (isDragon) {
                 renderEntity.yBodyRot = savedBodyRot;
                 renderEntity.yBodyRotO = savedBodyRotO;
@@ -3609,6 +3613,93 @@ public class TargetInfoHud {
             }
         }
     }
+
+    private static java.lang.reflect.Field resolveEntityVehicleField() {
+        if (!entityVehicleFieldChecked) {
+            entityVehicleFieldChecked = true;
+            for (java.lang.reflect.Field f : Entity.class.getDeclaredFields()) {
+                if (f.getType() == Entity.class) {
+                    f.setAccessible(true);
+                    entityVehicleField = f;
+                    break;
+                }
+            }
+        }
+        return entityVehicleField;
+    }
+
+    private static @org.jspecify.annotations.Nullable Entity detachVehicleForPortrait(Entity entity) {
+        if (!entity.isPassenger()) return null;
+        try {
+            java.lang.reflect.Field f = resolveEntityVehicleField();
+            if (f != null) {
+                Entity vehicle = (Entity) f.get(entity);
+                f.set(entity, null);
+                return vehicle;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void restoreVehicleForPortrait(Entity entity, @org.jspecify.annotations.Nullable Entity vehicle) {
+        if (vehicle == null) return;
+        try {
+            java.lang.reflect.Field f = resolveEntityVehicleField();
+            if (f != null) {
+                f.set(entity, vehicle);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    //? if >=26.4 {
+    /*private static void extractPortraitEntityFixedLook(
+            GuiGraphicsExtractor graphics,
+            int x0,
+            int y0,
+            int x1,
+            int y1,
+            float size,
+            float offsetY,
+            float lookX,
+            float lookY,
+            LivingEntity entity
+    ) {
+        var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        var renderer = dispatcher.getRenderer(entity);
+        var renderState = renderer.createRenderState(entity, 1.0F);
+        renderState.shadowPieces.clear();
+        renderState.outlineColor = 0;
+        if (renderState instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState livingRenderState) {
+            livingRenderState.boundingBoxWidth /= livingRenderState.scale;
+            livingRenderState.boundingBoxHeight /= livingRenderState.scale;
+            livingRenderState.eyeHeight /= livingRenderState.scale;
+            livingRenderState.scale = 1.0F;
+        }
+
+        float translateY = renderState.boundingBoxHeight / 2.0F + offsetY;
+        float centerX = (float) (x0 + x1) / 2.0F;
+        float centerY = (float) (y0 + y1) / 2.0F + (translateY - renderState.eyeHeight) * size;
+        float xAngle = (float) Math.atan((centerX - lookX) * 0.025F);
+        float yAngle = (float) Math.atan((centerY - lookY) * 0.025F);
+        org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotateZ((float) Math.PI);
+        org.joml.Quaternionf xRotation = new org.joml.Quaternionf().rotateX(yAngle * 20.0F * ((float) Math.PI / 180.0F));
+        rotation.mul(xRotation);
+        if (renderState instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState livingRenderState) {
+            livingRenderState.bodyRot = 180.0F + xAngle * 20.0F;
+            livingRenderState.yRot = xAngle * 20.0F;
+            if (livingRenderState.pose != net.minecraft.world.entity.Pose.FALL_FLYING) {
+                livingRenderState.xRot = -yAngle * 20.0F;
+            } else {
+                livingRenderState.xRot = 0.0F;
+            }
+        }
+
+        org.joml.Vector3f translation = new org.joml.Vector3f(0.0F, translateY, 0.0F);
+        graphics.entity(renderState, size, translation, rotation, xRotation, x0, y0, x1, y1);
+    }
+    *///?}
 
     private static boolean isPortraitEntityUpsideDown(LivingEntity entity) {
         if (!entity.hasCustomName() && !(entity instanceof net.minecraft.world.entity.player.Player)) {

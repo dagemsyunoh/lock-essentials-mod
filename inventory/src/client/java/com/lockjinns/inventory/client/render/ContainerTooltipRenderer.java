@@ -696,6 +696,12 @@ public final class ContainerTooltipRenderer {
         return Math.clamp((float) occupiedCount / Math.max(1, capacity), 0.0f, 1.0f);
     }
 
+    public static boolean shouldRenderTooltip(ItemStack stack) {
+        InventoryConfig cfg = InventoryConfig.INSTANCE;
+        if (stack.isEmpty()) return false;
+        return cfg.enhancedItemTooltipsEnabled || extractContainerData(stack, false).isPresent();
+    }
+
     public static boolean tryRenderTooltip(
             GuiGraphicsExtractor graphics,
             Font font,
@@ -703,13 +709,13 @@ public final class ContainerTooltipRenderer {
             int mouseX,
             int mouseY
     ) {
+        if (!shouldRenderTooltip(stack)) {
+            return false;
+        }
+
         InventoryConfig cfg = InventoryConfig.INSTANCE;
         Optional<ExtractedContainer> extractedOpt = extractContainerData(stack, false);
         boolean hasContainerPreview = extractedOpt.isPresent();
-
-        if (!hasContainerPreview && !cfg.enhancedItemTooltipsEnabled) {
-            return false;
-        }
 
         Minecraft mc = Minecraft.getInstance();
         TooltipFlag flag = mc.options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED : TooltipFlag.Default.NORMAL;

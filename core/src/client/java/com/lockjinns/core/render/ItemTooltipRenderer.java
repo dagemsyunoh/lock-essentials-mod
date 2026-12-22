@@ -281,8 +281,7 @@ public final class ItemTooltipRenderer {
 
     public static int computeFoodStatsHeight(FoodStats stats) {
         if (stats == null || stats.isEmpty()) return 0;
-        int subRows = (stats.hunger() > 0 ? 1 : 0)
-                + (stats.saturation() > 0.0f ? 1 : 0)
+        int subRows = ((stats.hunger() > 0 || stats.saturation() > 0.0f) ? 1 : 0)
                 + ((stats.heal() > 0.0f || stats.absorption() > 0.0f || stats.healPerSec() > 0.0f) ? 1 : 0)
                 + ((stats.damage() > 0.0f || stats.damagePerSec() > 0.0f) ? 1 : 0);
         return subRows > 0 ? (2 + subRows * 11) : 0;
@@ -292,17 +291,18 @@ public final class ItemTooltipRenderer {
         if (stats == null || stats.isEmpty()) return 0;
         int hungerSlots = (stats.hunger() + 1) / 2;
         int satSlots = (int) Math.ceil(stats.saturation() / 2.0f);
+        int foodSlots = Math.max(hungerSlots, satSlots);
         int healPoints = (int) Math.floor(stats.heal() + 0.001f);
         int healSlots = (healPoints + 1) / 2;
         int absorbPoints = (int) Math.floor(stats.absorption() + 0.001f);
         int absorbSlots = (absorbPoints + 1) / 2;
         int damagePoints = (int) Math.floor(stats.damage() + 0.001f);
         int damageSlots = (damagePoints + 1) / 2;
-        int hungerRowW = hungerSlots * 9;
-        if (hungerSlots > 0 && stats.hasHungerEffect() && stats.hungerDurationTicks() > 0) {
-            hungerRowW += 3 + font.width(formatDurationSuffix(stats.showEffectDurations(), stats.hungerDurationTicks()).trim());
+        int foodRowW = foodSlots * 9;
+        if (foodSlots > 0 && stats.hasHungerEffect() && stats.hungerDurationTicks() > 0) {
+            foodRowW += 3 + font.width(formatDurationSuffix(stats.showEffectDurations(), stats.hungerDurationTicks()).trim());
         }
-        int w = Math.max(hungerRowW, satSlots * 9);
+        int w = foodRowW;
         boolean hasHealPart = healSlots > 0 || stats.healPerSec() > 0.0f;
         if (absorbSlots > 0 || hasHealPart) {
             int rowW = 0;
@@ -359,33 +359,29 @@ public final class ItemTooltipRenderer {
         Identifier halfSprite = stats.hasHungerEffect() ? FOOD_HALF_HUNGER : FOOD_HALF;
         Identifier fullSprite = stats.hasHungerEffect() ? FOOD_FULL_HUNGER : FOOD_FULL;
         int hungerSlots = (stats.hunger() + 1) / 2;
-        if (hungerSlots > 0) {
-            for (int i = 0; i < hungerSlots; i++) {
-                int iconX = startX + (hungerSlots - 1 - i) * 9;
-                drawIconSlot(graphics, emptySprite, fullSprite, halfSprite, iconX, rowY, i * 2, stats.hunger(), tint);
+        int satSlots = (int) Math.ceil(stats.saturation() / 2.0f);
+        int foodSlots = Math.max(hungerSlots, satSlots);
+        if (foodSlots > 0) {
+            for (int i = 0; i < foodSlots; i++) {
+                int iconX = startX + (foodSlots - 1 - i) * 9;
+                int pointStart = i * 2;
+                drawIconSlot(graphics, emptySprite, fullSprite, halfSprite, iconX, rowY, pointStart, stats.hunger(), tint);
+                if (i < satSlots) {
+                    float satInSlot = Math.min(2.0f, stats.saturation() - pointStart);
+                    int stage = Math.clamp(Math.round(satInSlot * 2.0f), 1, 4);
+                    Identifier satStageTex = getOrCreateSaturationStage(stage);
+                    if (satStageTex != null) {
+                        //? if >=26.4 {
+                        /*graphics.blit(GuiPipeline.TEXTURED, satStageTex, iconX - 1, rowY - 1, 0.0f, 0.0f, 11, 11, 11, 11, tint);
+                         *///?} else {
+                        graphics.blit(RenderPipelines.GUI_TEXTURED, satStageTex, iconX - 1, rowY - 1, 0.0f, 0.0f, 11, 11, 11, 11, tint);
+                        //?}
+                    }
+                }
             }
             if (stats.hasHungerEffect() && stats.hungerDurationTicks() > 0) {
                 String hungerDur = formatDurationSuffix(stats.showEffectDurations(), stats.hungerDurationTicks()).trim();
-                graphics.text(font, hungerDur, startX + hungerSlots * 9 + 3, rowY + 1, (alpha << 24) | 0x9BB83B, true);
-            }
-            rowY += 11;
-        }
-        int satSlots = (int) Math.ceil(stats.saturation() / 2.0f);
-        if (satSlots > 0) {
-            for (int i = 0; i < satSlots; i++) {
-                int iconX = startX + (satSlots - 1 - i) * 9;
-                int pointStart = i * 2;
-                float satInSlot = Math.min(2.0f, stats.saturation() - pointStart);
-                int stage = Math.clamp(Math.round(satInSlot * 2.0f), 1, 4);
-                drawIconSlot(graphics, emptySprite, fullSprite, halfSprite, iconX, rowY, pointStart, stats.hunger(), tint);
-                Identifier satStageTex = getOrCreateSaturationStage(stage);
-                if (satStageTex != null) {
-                    //? if >=26.4 {
-                    /*graphics.blit(GuiPipeline.TEXTURED, satStageTex, iconX - 1, rowY - 1, 0.0f, 0.0f, 11, 11, 11, 11, tint);
-                     *///?} else {
-                    graphics.blit(RenderPipelines.GUI_TEXTURED, satStageTex, iconX - 1, rowY - 1, 0.0f, 0.0f, 11, 11, 11, 11, tint);
-                    //?}
-                }
+                graphics.text(font, hungerDur, startX + foodSlots * 9 + 3, rowY + 1, (alpha << 24) | 0x9BB83B, true);
             }
             rowY += 11;
         }

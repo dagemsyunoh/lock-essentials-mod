@@ -87,9 +87,9 @@ public abstract class AbstractContainerScreenTooltipMixin<T extends AbstractCont
     private void lockInventory$renderContainerPreviewTooltip(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         SlotWidget hoveredWidget = this.getHoveredSlot();
         Slot targetSlot = hoveredWidget != null ? hoveredWidget.slot() : null;
-        if (targetSlot != null && targetSlot.hasItem()) {
-            ItemStack stack = targetSlot.getItem();
-            ContainerTooltipRenderer.tryRenderTooltip(graphics, this.font, stack, graphics.mouseX(), graphics.mouseY());
+        if (targetSlot != null && targetSlot.hasItem() && this.menu.getCarried().isEmpty()) {
+            graphics.nextStratum();
+            ContainerTooltipRenderer.tryRenderTooltip(graphics, this.font, targetSlot.getItem(), graphics.mouseX(), graphics.mouseY());
         } else {
             ContainerTooltipRenderer.resetContainerSelection();
         }
