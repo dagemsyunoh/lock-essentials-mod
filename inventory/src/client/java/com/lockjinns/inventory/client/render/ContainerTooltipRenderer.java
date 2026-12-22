@@ -143,6 +143,7 @@ public final class ContainerTooltipRenderer {
     private static java.nio.file.Path getEnderCachePath(String contextKey) {
         return net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getConfigDir()
+                .resolve("Lock's Configs")
                 .resolve("lock-inventory-enderchest")
                 .resolve(contextKey + ".nbt");
     }

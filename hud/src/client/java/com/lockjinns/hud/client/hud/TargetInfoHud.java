@@ -94,6 +94,7 @@ public class TargetInfoHud {
     private static java.nio.file.Path getGuiLayoutsPath() {
         return net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getConfigDir()
+                .resolve("Lock's Configs")
                 .resolve("lock-hud-containers")
                 .resolve("gui-layouts.nbt");
     }
@@ -249,6 +250,7 @@ public class TargetInfoHud {
     private static java.nio.file.Path getContainerCachePath(String contextKey) {
         return net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getConfigDir()
+                .resolve("Lock's Configs")
                 .resolve("lock-hud-containers")
                 .resolve(contextKey + ".nbt");
     }
