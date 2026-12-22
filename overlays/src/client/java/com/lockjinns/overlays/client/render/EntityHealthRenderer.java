@@ -26,7 +26,7 @@ public class EntityHealthRenderer {
     private static final Identifier TINY_NUMBERS_TEX = Identifier.fromNamespaceAndPath("lock-core", "textures/gui/font/tiny_numbers.png");
 
     private static net.minecraft.client.renderer.rendertype.RenderType getXrayTextRenderType(Identifier texture) {
-        return net.minecraft.client.renderer.rendertype.RenderTypes.textSeeThrough(texture);
+        return net.minecraft.client.renderer.rendertype.RenderTypes.text(texture);
     }
 
     public static boolean shouldRender(LivingEntity living) {
@@ -235,7 +235,7 @@ public class EntityHealthRenderer {
         poseStack.pushPose();
         poseStack.translate(headerStartX, textY, 0.002f);
         poseStack.scale(textScale, textScale, 1.0f);
-        collector.submitText(poseStack, 0.0f, 0.0f, nameComp.getVisualOrderText(), true, Font.DisplayMode.SEE_THROUGH, lightCoords, 0xFFFFFFFF, 0, 0);
+        collector.submitText(poseStack, 0.0f, 0.0f, nameComp.getVisualOrderText(), true, Font.DisplayMode.NORMAL, lightCoords, 0xFFFFFFFF, 0, 0);
         poseStack.popPose();
 
         // Tiny fraction in header when in Hearts mode
@@ -250,7 +250,7 @@ public class EntityHealthRenderer {
             poseStack.pushPose();
             poseStack.translate(rightX - scaledArmorTextW, textY, 0.002f);
             poseStack.scale(textScale, textScale, 1.0f);
-            collector.submitText(poseStack, 0.0f, 0.0f, Component.literal(armorText).getVisualOrderText(), true, Font.DisplayMode.SEE_THROUGH, lightCoords, 0xFFE2E8F0, 0, 0);
+            collector.submitText(poseStack, 0.0f, 0.0f, Component.literal(armorText).getVisualOrderText(), true, Font.DisplayMode.NORMAL, lightCoords, 0xFFE2E8F0, 0, 0);
             poseStack.popPose();
 
             Identifier armorSprite = RenderUtils.getDominantArmorTexture(living);
@@ -345,10 +345,10 @@ public class EntityHealthRenderer {
             int lightCoords,
             OverlaysConfig cfg
     ) {
-// Background
+        // Background
         submitColorQuad(poseStack, collector, barX + 1.0f, barY, barW - 2.0f, barH, 0xE6090A0E, lightCoords, 0.0f);
         submitColorQuad(poseStack, collector, barX, barY + 1.0f, barW, barH - 2.0f, 0xE6090A0E, lightCoords, 0.0f);
-// Chamfered border
+        // Chamfered border
         int border = 0x664A5268;
         submitColorQuad(poseStack, collector, barX + 1.0f, barY, barW - 2.0f, 1.0f, border, lightCoords, 0.003f);
         submitColorQuad(poseStack, collector, barX + 1.0f, barY + barH - 1.0f, barW - 2.0f, 1.0f, border, lightCoords, 0.003f);
@@ -367,7 +367,7 @@ public class EntityHealthRenderer {
             submitColorQuad(poseStack, collector, fillLeft, barY + 1.0f, hpFillW, 1.0f, topHighlight, lightCoords, 0.009f);
             submitColorQuad(poseStack, collector, fillLeft, barY + barH - 2.0f, hpFillW, 1.0f, bottomShadow, lightCoords, 0.009f);
         }
-// Dividers
+        // Dividers
         int divPct = Math.clamp(cfg.entityHealthDividerPercent, 5, 100);
         if (divPct != 100) {
             for (int pct = divPct; pct != 100 && 100 - pct == Math.abs(100 - pct); pct += divPct) {
@@ -376,7 +376,7 @@ public class EntityHealthRenderer {
                 submitColorQuad(poseStack, collector, tickX, barY + barH - 3.0f, 1.0f, 2.0f, 0x55000000, lightCoords, 0.012f);
             }
         }
-// Absorption stripe
+        // Absorption stripe
         if (absorption != 0.0f) {
             float absW = Math.max(2.0f, trackW * Math.clamp(absorption / maxHp, 0.0f, 1.0f));
             submitColorQuad(poseStack, collector, barX + 1.0f, barY + barH - 2.0f, absW, 1.0f, 0xFFFFD54F, lightCoords, 0.014f);

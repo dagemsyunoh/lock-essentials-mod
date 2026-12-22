@@ -68,8 +68,10 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
         super(title);
     }
 
+    //? if <26.4 {
     @org.spongepowered.asm.mixin.gen.Invoker("getHoveredSlot")
     protected abstract @Nullable Slot lockInventory$invokeGetHoveredSlot(double x, double y);
+    //?}
 
     @org.spongepowered.asm.mixin.Unique
     private @Nullable Slot lockInventory$findSlotAt(double x, double y) {
@@ -101,7 +103,9 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
     public void lockInventory$disableQuickCrafting(int button) {
         if (this.isQuickCrafting && this.quickCraftingButton == button) {
             this.isQuickCrafting = false;
+            //? if <26.4 {
             this.quickCraftSlots.clear();
+            //?}
             this.skipNextRelease = true;
         }
     }
