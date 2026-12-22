@@ -232,6 +232,8 @@ public class HeldItemTooltipHud {
         HudConfig cfg = HudConfig.INSTANCE;
         if (!cfg.heldItemTooltipEnabled || tooltipTicks <= 0) return;
 
+        graphics.nextStratum();
+
         Font font = mc.font;
         int screenWidth = graphics.guiWidth();
         int screenHeight = graphics.guiHeight();

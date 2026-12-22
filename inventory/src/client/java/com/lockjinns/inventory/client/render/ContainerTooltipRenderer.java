@@ -39,6 +39,9 @@ public final class ContainerTooltipRenderer {
     private static final boolean ITEM_INTERACTIONS_LOADED = isBundleContainerInteractionModLoaded();
     private static final NonNullList<ItemStack> CACHED_ENDER_CHEST = NonNullList.withSize(27, ItemStack.EMPTY);
     private static final Pattern BUNDLE_RATIO_LINE = Pattern.compile("^\\d+/\\d+\\s*\\(\\d+(?:\\.\\d+)?%\\)$");
+    //? if >=26.4 {
+    /*public static @Nullable Slot trackedHoveredSlot26_4 = null;
+     *///?}
     private static int trackedSlotIndex = -1;
     private static int trackedSelectionStep = -1;
     private static String loadedEnderCacheContext = "";
@@ -779,6 +782,9 @@ public final class ContainerTooltipRenderer {
             return pos;
         };
 
+        //? if >=26.4 {
+        /*graphics.nextStratum();
+        graphics.nextStratum();
         graphics.tooltip(
                 font,
                 components,
@@ -786,17 +792,28 @@ public final class ContainerTooltipRenderer {
                 mouseY,
                 trackingPositioner,
                 stack.get(DataComponents.TOOLTIP_STYLE),
-                //? if >=26.4 {
-                /*0
-                 *///?} else {
+                0
+        );
+        if (data != null && data.selectedIndex() >= 0 && !data.selectedStack().isEmpty() && resolvedBox[0] >= 0) {
+            graphics.nextStratum();
+            renderSelectedItemPopup(graphics, font, data.selectedStack(), resolvedBox[0], resolvedBox[1], resolvedBox[2]);
+        }
+        *///?} else {
+        graphics.tooltip(
+                font,
+                components,
+                mouseX,
+                mouseY,
+                trackingPositioner,
+                stack.get(DataComponents.TOOLTIP_STYLE),
                 false
-                //?}
         );
 
         if (data != null && data.selectedIndex() >= 0 && !data.selectedStack().isEmpty() && resolvedBox[0] >= 0) {
             graphics.nextStratum();
             renderSelectedItemPopup(graphics, font, data.selectedStack(), resolvedBox[0], resolvedBox[1], resolvedBox[2]);
         }
+        //?}
 
         return true;
     }

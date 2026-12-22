@@ -59,6 +59,11 @@ public abstract class AbstractContainerScreenTooltipMixin<T extends AbstractCont
             ContainerTooltipRenderer.updateEnderChestCache(chestMenu.getContainer());
         }
 
+        //? if >=26.4 {
+        /*SlotWidget hoveredWidget = this.getHoveredSlot();
+        ContainerTooltipRenderer.trackedHoveredSlot26_4 = (hoveredWidget != null && this.menu.getCarried().isEmpty()) ? hoveredWidget.slot() : null;
+        *///?}
+
         ItemStack carried = this.menu.getCarried();
         if (!carried.isEmpty()) {
             graphics.pose().pushMatrix();
@@ -82,19 +87,7 @@ public abstract class AbstractContainerScreenTooltipMixin<T extends AbstractCont
         return super.mouseScrolled(x, y, scrollX, scrollY);
     }
 
-    //? if >=26.4 {
-    /*@Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void lockInventory$renderContainerPreviewTooltip(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-        SlotWidget hoveredWidget = this.getHoveredSlot();
-        Slot targetSlot = hoveredWidget != null ? hoveredWidget.slot() : null;
-        if (targetSlot != null && targetSlot.hasItem() && this.menu.getCarried().isEmpty()) {
-            graphics.nextStratum();
-            ContainerTooltipRenderer.tryRenderTooltip(graphics, this.font, targetSlot.getItem(), graphics.mouseX(), graphics.mouseY());
-        } else {
-            ContainerTooltipRenderer.resetContainerSelection();
-        }
-    }
-    *///?} else {
+    //? if <26.4 {
     @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
     private void lockInventory$renderContainerPreviewTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
         if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {

@@ -119,11 +119,7 @@ tasks {
         filesMatching("*.mixins.json") { expand("java" to mixinJava) }
     }
 
-    val targetLibsDir = if (isSubMod) {
-        rootProject.layout.projectDirectory.dir("$parentName/build/libs")
-    } else {
-        rootProject.layout.projectDirectory.dir("build/libs")
-    }
+    val targetLibsDir = layout.buildDirectory.dir("libs")
 
     withType<Jar> {
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -148,7 +144,6 @@ tasks {
     val collectTask = register<Copy>("copyJarsToOut") {
         group = "build"
         description = "Builds mod jars and copies results to root `out/{mc version}/`"
-        outputs.upToDateWhen { false }
 
         from(project.tasks.named("jar"))
 
