@@ -73,20 +73,6 @@ public abstract class AbstractContainerScreenTooltipMixin<T extends AbstractCont
         }
     }
 
-    @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        //? if >=26.4 {
-        /*SlotWidget hoveredWidget = this.getHoveredSlot();
-        Slot targetSlot = hoveredWidget != null ? hoveredWidget.slot() : null;
-        if (this.menu.getCarried().isEmpty() && ContainerTooltipRenderer.handleContainerScroll(targetSlot, scrollY)) {
-        *///?} else {
-        if (this.menu.getCarried().isEmpty() && ContainerTooltipRenderer.handleContainerScroll(this.hoveredSlot, scrollY)) {
-            //?}
-            return true;
-        }
-        return super.mouseScrolled(x, y, scrollX, scrollY);
-    }
-
     //? if <26.4 {
     @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
     private void lockInventory$renderContainerPreviewTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {

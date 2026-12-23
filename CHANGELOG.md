@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.8.4-alpha
+
+### Changed
+
+* **Container Insertion `+` Badge Filtering:** Restricted container `+` slot badges to interactive containers (Bundles,
+  plus Shulker Boxes and Ender Chests only when Easy Shulker Boxes is active), hid yellow `+` indicators when holding a
+  container over non-matching inventory items while keeping yellow `+` badges when holding a compatible regular item
+  over a container, and filtered out non-interactive containers (`ContainerTooltipRenderer.java`).
+
+### Fixed
+
+* **Bundle Scroll & Click/Drag Interaction (MC 26.4):** Merged `AbstractContainerScreenTooltipMixin.mouseScrolled` into
+  `AbstractContainerScreenSortingMixin.mouseScrolled` to eliminate a Mixin method-overwrite conflict, prioritized Bundle
+  scroll selection over inventory scroll transfers, resolved 26.4 `SlotWidget` hover lookups via
+  `lockInventory$resolveCurrentHoveredSlot()`, and handled Bundle LMB/RMB slot clicks and deferred multi-slot drag
+  activation directly in `InventorySortingHandler` (`AbstractContainerScreenSortingMixin.java`,
+  `AbstractContainerScreenTooltipMixin.java`, `InventorySortingHandler.java`).
+
+---
+
 ## v0.8.3-alpha
 
 ### Changed

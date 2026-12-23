@@ -76,14 +76,7 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
     @org.spongepowered.asm.mixin.Unique
     private @Nullable Slot lockInventory$findSlotAt(double x, double y) {
         //? if >=26.4 {
-        /*for (SlotGroup group : this.slotGroups) {
-            for (SlotWidget widget : group.children()) {
-                if (widget.isMouseOver(x, y)) {
-                    return widget.slot();
-                }
-            }
-        }
-        return null;
+        /*return this.lockInventory$resolveCurrentHoveredSlot();
         *///?} else {
         return this.lockInventory$invokeGetHoveredSlot(x, y);
         //?}
@@ -282,6 +275,14 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         Slot currentHovered = this.lockInventory$findSlotAt(x, y);
+        if (this.menu.getCarried().isEmpty()
+                && com.lockjinns.inventory.client.render.ContainerTooltipRenderer.handleContainerScroll(currentHovered, scrollY)) {
+            return true;
+        }
+        if (currentHovered != null && currentHovered.hasItem()
+                && currentHovered.getItem().getItem() instanceof net.minecraft.world.item.BundleItem) {
+            return super.mouseScrolled(x, y, scrollX, scrollY);
+        }
         if (InventorySortingHandler.handleMouseScrolled((AbstractContainerScreen<?>) (Object) this, this.menu, currentHovered, scrollY)) {
             return true;
         }

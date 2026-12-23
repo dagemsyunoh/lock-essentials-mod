@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
 
 public final class ContainerTooltipRenderer {
     private static final boolean ITEM_INTERACTIONS_LOADED = isBundleContainerInteractionModLoaded();
+    private static final boolean EASY_SHULKER_BOXES_LOADED = isEasyShulkerBoxesLoaded();
     private static final NonNullList<ItemStack> CACHED_ENDER_CHEST = NonNullList.withSize(27, ItemStack.EMPTY);
     private static final Pattern BUNDLE_RATIO_LINE = Pattern.compile("^\\d+/\\d+\\s*\\(\\d+(?:\\.\\d+)?%\\)$");
     //? if >=26.4 {
@@ -47,6 +48,11 @@ public final class ContainerTooltipRenderer {
     private static String loadedEnderCacheContext = "";
 
     private ContainerTooltipRenderer() {
+    }
+
+    private static boolean isEasyShulkerBoxesLoaded() {
+        var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        return loader.isModLoaded("easyshulkerboxes") || loader.isModLoaded("iteminteractions");
     }
 
     private static boolean isBundleContainerInteractionModLoaded() {
@@ -336,13 +342,21 @@ public final class ContainerTooltipRenderer {
         if (stack.get(DataComponents.BUNDLE_CONTENTS) != null && cfg.containerPreviewBundle) {
             return true;
         }
-        if (ITEM_INTERACTIONS_LOADED && cfg.containerPreviewShulkerBox) {
+        if (EASY_SHULKER_BOXES_LOADED && cfg.containerPreviewShulkerBox) {
             if (stack.is(ItemTags.SHULKER_BOXES) || Block.byItem(stack.getItem()) instanceof ShulkerBoxBlock) {
                 return true;
             }
             return stack.is(Items.ENDER_CHEST);
         }
         return false;
+    }
+
+    private static boolean isRegularItem(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.get(DataComponents.BUNDLE_CONTENTS) != null) return false;
+        if (stack.get(DataComponents.CONTAINER) != null) return false;
+        if (stack.is(ItemTags.SHULKER_BOXES) || Block.byItem(stack.getItem()) instanceof ShulkerBoxBlock) return false;
+        return !stack.is(Items.ENDER_CHEST);
     }
 
     public static void renderSlotPlusBadges(
@@ -361,15 +375,15 @@ public final class ContainerTooltipRenderer {
             ItemStack slotStack = slot.getItem();
             int badgeColor = 0;
 
-            // Direction 1: Carried stack is an item being inserted into a container in the inventory
-            if (isSupportedInsertableContainer(slotStack, cfg)) {
+            // Direction 1: Carried stack is an item being inserted into an interactive container in the inventory
+            if (isRegularItem(carriedStack) && isSupportedInsertableContainer(slotStack, cfg)) {
                 badgeColor = evaluateInsertStatusColor(slotStack, carriedStack, cfg);
             }
 
-            // Direction 2: Carried stack is a container taking compatible items from the inventory
-            if (badgeColor == 0 && carriedIsContainer && !isSupportedInsertableContainer(slotStack, cfg)) {
+            // Direction 2: Carried stack is an interactive container taking compatible items from the inventory (green & red only)
+            if (badgeColor == 0 && carriedIsContainer && isRegularItem(slotStack)) {
                 int insertColor = evaluateInsertStatusColor(carriedStack, slotStack, cfg);
-                if (insertColor == 0xFF55FF55 || insertColor == 0xFFFFFF55) {
+                if (insertColor == 0xFF55FF55 || insertColor == 0xFFFF5555) {
                     badgeColor = insertColor;
                 }
             }
@@ -401,7 +415,7 @@ public final class ContainerTooltipRenderer {
             return hasMatch ? 0xFF55FF55 : 0xFFFFFF55;
         }
 
-        if (!ITEM_INTERACTIONS_LOADED || !cfg.containerPreviewShulkerBox) {
+        if (!EASY_SHULKER_BOXES_LOADED || !cfg.containerPreviewShulkerBox) {
             return 0;
         }
 

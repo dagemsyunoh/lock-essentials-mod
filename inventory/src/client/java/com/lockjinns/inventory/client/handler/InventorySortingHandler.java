@@ -59,6 +59,7 @@ public final class InventorySortingHandler {
     private static @Nullable AbstractContainerScreen<?> lastScreen;
     private static String lastSearchQuery = "";
     private static int dragMode = 0; // 0 = none, 2 = bundle-insert, 3 = bundle-empty, 4 = quick-move-stack, 5 = quick-move-matching, 6 = even-distribute-occupied-start
+    private static int pendingBundleDragMode = 0;
     private static @Nullable Slot oldSelectedSlot = null;
     private static boolean canDoLMBDrag = false;
     private static boolean lmbPickupFull = false;
@@ -579,12 +580,21 @@ public final class InventorySortingHandler {
             }
         }
 
-        // 6. Bundle Drag Insert / Empty (with optional reverse toggle)
-        if (cfg.enableBundleDragTransfer && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)
+        // 6. Bundle Click & Drag Insert / Empty (with optional reverse toggle)
+        pendingBundleDragMode = 0;
+        if ((button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)
                 && menu.getCarried().getItem() instanceof BundleItem) {
-            boolean isLeft = button == InputConstants.MOUSE_BUTTON_LEFT;
-            dragMode = (cfg.reverseBundleDragButtons != isLeft) ? 2 : 3;
-            DRAGGED_SLOTS.add(hoveredSlot.index);
+            if (cfg.enableBundleDragTransfer) {
+                boolean isLeft = button == InputConstants.MOUSE_BUTTON_LEFT;
+                pendingBundleDragMode = (cfg.reverseBundleDragButtons != isLeft) ? 2 : 3;
+                oldSelectedSlot = hoveredSlot;
+                DRAGGED_SLOTS.add(hoveredSlot.index);
+            }
+            if (mc.gameMode != null && !(hoveredSlot instanceof ResultSlot) && !isSlotLocked(hoveredSlot, playerInv)) {
+                int clickButton = button == InputConstants.MOUSE_BUTTON_LEFT ? 0 : 1;
+                mc.gameMode.handleContainerInput(menu.containerId, hoveredSlot.index, clickButton, ContainerInput.PICKUP, player);
+                return true;
+            }
             return false;
         }
 
@@ -733,6 +743,15 @@ public final class InventorySortingHandler {
             return true;
         }
 
+        if (dragMode == 0 && pendingBundleDragMode != 0 && hoveredSlot != oldSelectedSlot) {
+            dragMode = pendingBundleDragMode;
+            pendingBundleDragMode = 0;
+            if (screen instanceof AbstractContainerScreenQuickCraftAccessor acc) {
+                acc.lockInventory$disableQuickCrafting(0);
+                acc.lockInventory$disableQuickCrafting(1);
+            }
+        }
+
         if (dragMode == 0 || DRAGGED_SLOTS.contains(hoveredSlot.index)) {
             return dragMode != 0;
         }
@@ -823,6 +842,7 @@ public final class InventorySortingHandler {
             }
         }
         dragMode = 0;
+        pendingBundleDragMode = 0;
         DRAGGED_SLOTS.clear();
         EVEN_DISTRIBUTE_SLOTS.clear();
         oldSelectedSlot = null;
