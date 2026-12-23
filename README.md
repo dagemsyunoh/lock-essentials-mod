@@ -54,9 +54,8 @@ All HUD elements support customizable scaling, screen anchors, X/Y offsets, and 
 * **Notification Warnings:** Configurable low-durability and full-inventory alerts with customizable Note Block chimes.
 * **Status Effects:** Active status effect cards featuring shrinking timer bars, `MM:SS` countdowns, or both.
 * **Target Block/Entity Information:** Jade-style block, container, machine, and entity inspection with live 3D entity
-  portraits (maintaining consistent placement even when riding boats or minecarts), container slot previews, loot-chest
-  indicators, and multiplayer server protocol sync (**Jade** & **Bookshelf Inspector**) backed by local container
-  caching.
+  portraits, container slot previews, loot-chest indicators, and multiplayer server protocol sync (**Jade** &
+  **Bookshelf Inspector**) backed by local container caching.
 * **World Info Panel:** Displays block coordinates, biome, cardinal direction, world day counter, and 24-hour clock.
 
 ### Lock's Inventory (`lock-inventory`)
@@ -66,10 +65,10 @@ All HUD elements support customizable scaling, screen anchors, X/Y offsets, and 
 * **Auto Refill:** Replenishes depleted hotbar/offhand items from your inventory, swaps low-durability tools and armor
   before breaking, and supports food fallback and a searchable blacklist.
 * **Inventory Sorting & Search (`Middle Click` / `Ctrl + F`):** Native-styled action buttons and hotkeys to sort
-  containers or player inventory (`A -> Z` / `Z -> A`), move matching/all items, or drop unlocked items, paired with a
-  real-time container search bar.
-* **Mouse Tweaks:** Smart LMB even-split distribution and full-stack pickup drags, `Ctrl`/`Shift` quick-move drags,
-  scroll-wheel single-item transfers, and Bundle drag insertion/emptying.
+  containers or player inventory, transfer matching or all items, and bulk-drop items, paired with a real-time
+  container search bar.
+* **Mouse Tweaks:** Streamlined inventory management with smart drag-splitting, quick-move drags, scroll-wheel item
+  transfers, and direct Bundle drag interactions.
 * **Slot Cycler (`J` / `K` / `Left Alt`):** Rotates items between inventory columns and your hotbar with smooth
   animations, single-slot or full-hotbar cycling, an expandable 3-row preview, and a side HUD indicator.
 * **Slot Locking (`Left Alt + LMB`):** Locks player inventory and hotbar slots with customizable highlights, padlock
@@ -85,10 +84,9 @@ All HUD elements support customizable scaling, screen anchors, X/Y offsets, and 
 * **Light Level Overlay (`F6`):** Spawn-risk surface indicators (Numbers, Crosses, or Carpet tiles) with auto-show on
   light sources and safe-block filtering.
 * **Melee Combat Assist:** Dive and charge landing highlights, hostile melee reach hitboxes, crosshair aim brackets,
-  **Breach Swap Mode** (`P`, supporting Swords and Axes with a Breach Mace in your offhand/hotbar), live smash/charge
-  damage readouts, and personal damage records with Note Block alerts.
-* **Projectile Trajectory Arc:** Real-time 3D flight path and impact/blast-radius prediction for bows, crossbows
-  (including Multishot), tridents, throwables, and fishing rods.
+  **Breach Swap Mode** (`P`), live smash/charge damage readouts, and personal damage records with Note Block alerts.
+* **Projectile Trajectory Arc:** Real-time 3D flight path and impact/blast-radius prediction for bows, crossbows,
+  tridents, throwables, and fishing rods.
 * **Redstone Overlay (`F7`):** 3D power levels, repeater delays, lock states, and directional arrows on redstone
   components with auto-show when holding redstone items.
 

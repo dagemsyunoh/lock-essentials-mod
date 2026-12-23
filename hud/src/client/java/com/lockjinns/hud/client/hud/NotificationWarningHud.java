@@ -28,6 +28,7 @@ public class NotificationWarningHud {
 
     private static final int MAIN_INVENTORY_SLOTS = 36;
     private static final Map<String, Integer> LAST_DURABILITY_ALERT_PCT = new java.util.HashMap<>();
+    private static final Map<String, Integer> LAST_DURABILITY_ALERT_REMAINING = new java.util.HashMap<>();
     private static final Map<String, ItemStack> LAST_SLOT_ITEMS = new java.util.HashMap<>();
     private static ItemStack chestIcon = ItemStack.EMPTY;
     private static ItemStack durabilityIcon = ItemStack.EMPTY;
@@ -138,6 +139,7 @@ public class NotificationWarningHud {
         if (!cfg.durabilityWarningEnabled) {
             durabilityTicks = 0;
             LAST_DURABILITY_ALERT_PCT.clear();
+            LAST_DURABILITY_ALERT_REMAINING.clear();
             return;
         }
 
@@ -156,6 +158,7 @@ public class NotificationWarningHud {
         }
         LAST_SLOT_ITEMS.keySet().retainAll(activeKeys);
         LAST_DURABILITY_ALERT_PCT.keySet().retainAll(activeKeys);
+        LAST_DURABILITY_ALERT_REMAINING.keySet().retainAll(activeKeys);
     }
 
     private static void checkSlotDurability(String key, ItemStack current, int threshold, int step, HudConfig cfg) {
@@ -164,11 +167,13 @@ public class NotificationWarningHud {
         if (current.isEmpty() || !current.isDamageableItem()) {
             LAST_SLOT_ITEMS.put(key, ItemStack.EMPTY);
             LAST_DURABILITY_ALERT_PCT.remove(key);
+            LAST_DURABILITY_ALERT_REMAINING.remove(key);
             return;
         }
 
         if (prev.isEmpty() || !ItemStack.isSameItem(current, prev)) {
             LAST_DURABILITY_ALERT_PCT.remove(key);
+            LAST_DURABILITY_ALERT_REMAINING.remove(key);
         }
         LAST_SLOT_ITEMS.put(key, current.copy());
 
@@ -179,21 +184,24 @@ public class NotificationWarningHud {
 
         if (pct > threshold) {
             LAST_DURABILITY_ALERT_PCT.remove(key);
+            LAST_DURABILITY_ALERT_REMAINING.remove(key);
             return;
         }
 
-        Integer lastAlerted = LAST_DURABILITY_ALERT_PCT.get(key);
+        Integer lastAlertedPct = LAST_DURABILITY_ALERT_PCT.get(key);
+        Integer lastAlertedRemaining = LAST_DURABILITY_ALERT_REMAINING.get(key);
         boolean shouldTrigger = false;
-        if (lastAlerted == null) {
+        if (lastAlertedPct == null || lastAlertedRemaining == null) {
             shouldTrigger = true;
-        } else if (pct <= lastAlerted - step) {
+        } else if (pct <= lastAlertedPct - step) {
             shouldTrigger = true;
-        } else if (remaining <= 3 && lastAlerted > remaining) {
+        } else if (remaining <= 3 && lastAlertedRemaining > remaining) {
             shouldTrigger = true;
         }
 
         if (shouldTrigger) {
             LAST_DURABILITY_ALERT_PCT.put(key, pct);
+            LAST_DURABILITY_ALERT_REMAINING.put(key, remaining);
             durabilityIcon = current.copyWithCount(1);
             durabilityText = Component.literal("Low Durability: ")
                     .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -413,6 +421,7 @@ public class NotificationWarningHud {
 
     private static void reset() {
         LAST_DURABILITY_ALERT_PCT.clear();
+        LAST_DURABILITY_ALERT_REMAINING.clear();
         LAST_SLOT_ITEMS.clear();
         durabilityIcon = ItemStack.EMPTY;
         durabilityText = Component.empty();

@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.8.3-alpha
+
+### Changed
+
+* **Forced Multi-Module JAR Repackaging:** Added `outputs.upToDateWhen { false }` to `jar` and `copyJarsToOut` and wired
+  root `jar` dependencies to all sub-module `jar` tasks so `lock-essentials` and every sub-module JAR always rebuild and
+  update in `out/<version>/` (`build.gradle.kts`).
+* **Features Overview Summary Cleanup:** Trimmed overly specific implementation details from Target Block/Entity
+  Information, Inventory Sorting & Search, Mouse Tweaks, Melee Combat Assist, and Projectile Trajectory Arc so each
+  bullet reads as a concise high-level summary (`README.md`).
+
+### Fixed
+
+* **Low Durability Warning Continuous Ringing:** Added `LAST_DURABILITY_ALERT_REMAINING` tracking alongside
+  `LAST_DURABILITY_ALERT_PCT` so the `remaining <= 3` critical durability check compares raw durability points instead
+  of comparing percentage values against durability points, preventing infinite per-tick chime loops on low-durability
+  items (`NotificationWarningHud.java`).
+
+---
+
 ## v0.8.2-alpha
 
 ### Changed

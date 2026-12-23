@@ -135,6 +135,12 @@ tasks {
 
     named<org.gradle.jvm.tasks.Jar>("jar") {
         destinationDirectory.set(targetLibsDir)
+        outputs.upToDateWhen { false }
+        if (!isSubMod) {
+            for (sub in subModNames) {
+                dependsOn(":$sub:$mcVer:jar")
+            }
+        }
     }
 
     named<org.gradle.jvm.tasks.Jar>("sourcesJar") {
@@ -144,6 +150,7 @@ tasks {
     val collectTask = register<Copy>("copyJarsToOut") {
         group = "build"
         description = "Builds mod jars and copies results to root `out/{mc version}/`"
+        outputs.upToDateWhen { false }
 
         from(project.tasks.named("jar"))
 
