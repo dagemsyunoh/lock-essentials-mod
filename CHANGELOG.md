@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.8.5-alpha
+
+### Changed
+
+* **Smart Shift-Click Routing in Player Inventory & Crafting Tables:** Routed Shift + Left-Click on regular items in the
+  standalone player inventory (`InventoryMenu`) into the 2×2 crafting grid (`CraftingContainer`, slots 1–4), while
+  equipping armor into empty armor slots first and moving already-equipped armor, enchanted books, and tools/weapons
+  directly between the main inventory and hotbar in both `InventoryMenu` and `CraftingMenu`
+  (`InventorySortingHandler.java`).
+* **Tooltips While Carrying Items:** Enabled item, container preview, and inventory action button tooltips to remain
+  visible even while holding an item on the cursor (`AbstractContainerScreenTooltipMixin.java`,
+  `SlotWidgetTooltipMixin.java`, `InventorySortingHandler.java`, `AbstractContainerScreenSortingMixin.java`).
+* **Enchantment-Aware Quick-Move Matching:** Updated Shift + Left-Click matching stack transfers so enchanted books
+  (`STORED_ENCHANTMENTS`) and enchanted armor, tools, and weapons (`ENCHANTMENTS`) only move items with identical
+  enchantments (`InventorySortingHandler.java`).
+
+### Fixed
+
+* **Hardcore & Tiered Health Gain Preview Sprites:** Updated `CustomHungerHud.renderHealthGainPreview` to render
+  Hardcore hearts (`hardcore_full` / `hardcore_half`), custom `lock-core` heart sprites, active status-effect variants
+  (Poison, Wither, Frozen), multi-tier overflow hearts (`> 20 HP`) across 20 HP tier boundaries, and dynamic
+  `HudBarState.getExtraBarLift()` vertical positioning (`CustomHungerHud.java`).
+* **Non-Interactive Container `+` Badges & Vanilla Bundle Drag/Sort Protection:** Restored `+` insertion badges on
+  interactive containers (such as Bundles) when holding non-interactive containers like Chests or Barrels, preserved
+  vanilla Bundle single-click interactions alongside immediate starting-slot LMB drag-insert and RMB drag-extract, and
+  prevented inventory sorting from inserting items into Bundles or Easy Shulker Boxes containers
+  (`ContainerTooltipRenderer.java`, `InventorySortingHandler.java`).
+* **Anvil Button Placement & Output Shift-Click:** Moved inventory action buttons to the top-right header of `AnvilMenu`
+  so they no longer overlap the enchantment XP cost text, prevented Shift-clicking workstation input slots from sweeping
+  multiple inputs, and exempted `ResultSlot` from locked-slot quick-move blocking (`InventorySortingHandler.java`,
+  `SlotLockingHandler.java`).
+
+---
+
 ## v0.8.4-alpha
 
 ### Changed

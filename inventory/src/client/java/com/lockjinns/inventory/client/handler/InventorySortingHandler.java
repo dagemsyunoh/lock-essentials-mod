@@ -58,14 +58,20 @@ public final class InventorySortingHandler {
     private static @Nullable EditBox searchBox;
     private static @Nullable AbstractContainerScreen<?> lastScreen;
     private static String lastSearchQuery = "";
-    private static int dragMode = 0; // 0 = none, 2 = bundle-insert, 3 = bundle-empty, 4 = quick-move-stack, 5 = quick-move-matching, 6 = even-distribute-occupied-start
-    private static int pendingBundleDragMode = 0;
+    private static final boolean EASY_SHULKER_BOXES_LOADED = isEasyShulkerBoxesLoaded();
+    private static int dragMode = 0; // 0 = none, 2 = bundle-drag-insert, 3 = bundle-drag-empty, 4 = quick-move-stack, 5 = quick-move-matching, 6 = even-distribute-occupied-start
+    private static int pendingBundleDragButton = -1;
     private static @Nullable Slot oldSelectedSlot = null;
     private static boolean canDoLMBDrag = false;
     private static boolean lmbPickupFull = false;
     private static int initialCarriedCount = 0;
 
     private InventorySortingHandler() {
+    }
+
+    private static boolean isEasyShulkerBoxesLoaded() {
+        var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        return loader.isModLoaded("easyshulkerboxes") || loader.isModLoaded("iteminteractions");
     }
 
     public static void onScreenOpened(AbstractContainerScreen<?> screen) {
@@ -75,6 +81,7 @@ public final class InventorySortingHandler {
             DRAGGED_SLOTS.clear();
             EVEN_DISTRIBUTE_SLOTS.clear();
             dragMode = 0;
+            pendingBundleDragButton = -1;
             oldSelectedSlot = null;
             canDoLMBDrag = false;
             lmbPickupFull = false;
@@ -340,8 +347,8 @@ public final class InventorySortingHandler {
         }
     }
 
-    public static void renderButtonTooltips(GuiGraphicsExtractor graphics, AbstractContainerMenu menu, Font font, int mouseX, int mouseY) {
-        if (!InventoryConfig.INSTANCE.inventorySortingEnabled || !InventoryConfig.INSTANCE.sortShowButtons || !menu.getCarried().isEmpty()) {
+    public static void renderButtonTooltips(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        if (!InventoryConfig.INSTANCE.inventorySortingEnabled || !InventoryConfig.INSTANCE.sortShowButtons) {
             return;
         }
         for (ActionButtonRect btn : ACTIVE_BUTTONS) {
@@ -449,6 +456,8 @@ public final class InventorySortingHandler {
             addFiveActionButtons(rightEdge, topPos + 4, true);
             int playerTopY = findPlayerMainTopY(menu, playerInv, topPos, topPos + imageHeight - 82);
             addFiveActionButtons(rightEdge, playerTopY - 13, false);
+        } else if (menu instanceof AnvilMenu) {
+            addPlayerOnlyButtons(rightEdge, topPos + 5);
         } else {
             int playerTopY = findPlayerMainTopY(menu, playerInv, topPos, topPos + 84);
             addPlayerOnlyButtons(rightEdge, playerTopY - 13);
@@ -569,9 +578,45 @@ public final class InventorySortingHandler {
             }
         }
 
-        // 5. Shift + Left Click (with EMPTY cursor, Draggable): Quick-move all stacks of the same item type (except locked)
+        // 5. Shift + Left Click (with EMPTY cursor):
+        //    - Inside player InventoryMenu (no container open):
+        //      * Armor -> equips into empty armor slot; if equipped, moves between main inventory and hotbar
+        //      * Enchanted Books & Tools/Weapons -> moves between main inventory and hotbar
+        //      * Other items -> moves into the 2x2 crafting grid (slots 1..4)
+        //    - Inside CraftingMenu (Crafting Table):
+        //      * Armor, Enchanted Books & Tools/Weapons -> moves single item between main inventory and hotbar
+        //    - Inside containers: draggable quick-move all stacks of the same item type (except locked)
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isShiftDown(mc) && !isQuickMoveStackDown(mc)
+                && menu.getCarried().isEmpty() && !(hoveredSlot instanceof ResultSlot)
+                && (menu instanceof InventoryMenu || menu instanceof CraftingMenu)) {
+            if (hoveredSlot.hasItem() && !isSlotLocked(hoveredSlot, playerInv) && mc.gameMode != null) {
+                if (hoveredSlot.container instanceof CraftingContainer) {
+                    mc.gameMode.handleContainerInput(menu.containerId, hoveredSlot.index, 0, ContainerInput.QUICK_MOVE, player);
+                    return true;
+                }
+                ItemStack clickedStack = hoveredSlot.getItem();
+                var equippable = clickedStack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+                if (equippable != null && equippable.slot().isArmor()) {
+                    if (menu instanceof InventoryMenu && player.getItemBySlot(equippable.slot()).isEmpty()) {
+                        // Let vanilla equip into the empty armor slot
+                        return false;
+                    }
+                    // Route between main inventory and hotbar instead of crafting grid
+                    moveBetweenInventoryAndHotbar(mc.gameMode, menu, player, playerInv, hoveredSlot);
+                    return true;
+                }
+                if (isEnchantedBookOrTool(clickedStack)) {
+                    moveBetweenInventoryAndHotbar(mc.gameMode, menu, player, playerInv, hoveredSlot);
+                    return true;
+                }
+                if (menu instanceof InventoryMenu && moveToPlayerCraftingGrid(mc.gameMode, menu, player, hoveredSlot)) {
+                    return true;
+                }
+            }
+        }
         if (cfg.enableQuickMoveMatching && button == InputConstants.MOUSE_BUTTON_LEFT
-                && isQuickMoveMatchingDown(mc) && !isQuickMoveStackDown(mc) && menu.getCarried().isEmpty() && !(hoveredSlot instanceof ResultSlot)) {
+                && isQuickMoveMatchingDown(mc) && !isQuickMoveStackDown(mc) && menu.getCarried().isEmpty() && !(hoveredSlot instanceof ResultSlot)
+                && (isPlayerSlot(hoveredSlot, playerInv) || isPureStorageContainer(menu, playerInv))) {
             dragMode = 5;
             DRAGGED_SLOTS.add(hoveredSlot.index);
             if (hoveredSlot.hasItem() && !isSlotLocked(hoveredSlot, playerInv) && mc.gameMode != null) {
@@ -580,21 +625,27 @@ public final class InventorySortingHandler {
             }
         }
 
-        // 6. Bundle Click & Drag Insert / Empty (with optional reverse toggle)
-        pendingBundleDragMode = 0;
-        if ((button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)
-                && menu.getCarried().getItem() instanceof BundleItem) {
-            if (cfg.enableBundleDragTransfer) {
-                boolean isLeft = button == InputConstants.MOUSE_BUTTON_LEFT;
-                pendingBundleDragMode = (cfg.reverseBundleDragButtons != isLeft) ? 2 : 3;
+        // 6. Preserve vanilla single-click Bundle behavior while arming LMB (insert) / RMB (extract) multi-slot drag
+        pendingBundleDragButton = -1;
+        if (menu.getCarried().getItem() instanceof BundleItem) {
+            if (cfg.enableBundleDragTransfer
+                    && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT)) {
+                pendingBundleDragButton = button;
                 oldSelectedSlot = hoveredSlot;
-                DRAGGED_SLOTS.add(hoveredSlot.index);
+                if (button == InputConstants.MOUSE_BUTTON_LEFT && hoveredSlot.hasItem()
+                        && !(hoveredSlot instanceof ResultSlot) && !isSlotLocked(hoveredSlot, playerInv)
+                        && mc.gameMode != null) {
+                    ItemStack target = hoveredSlot.getItem();
+                    if (!(target.getItem() instanceof BundleItem) && canInsertAnyIntoBundle(menu.getCarried(), target)) {
+                        DRAGGED_SLOTS.add(hoveredSlot.index);
+                        mc.gameMode.handleContainerInput(menu.containerId, hoveredSlot.index, 0, ContainerInput.PICKUP, player);
+                        return true;
+                    }
+                }
             }
-            if (mc.gameMode != null && !(hoveredSlot instanceof ResultSlot) && !isSlotLocked(hoveredSlot, playerInv)) {
-                int clickButton = button == InputConstants.MOUSE_BUTTON_LEFT ? 0 : 1;
-                mc.gameMode.handleContainerInput(menu.containerId, hoveredSlot.index, clickButton, ContainerInput.PICKUP, player);
-                return true;
-            }
+            return false;
+        }
+        if (hoveredSlot.hasItem() && hoveredSlot.getItem().getItem() instanceof BundleItem) {
             return false;
         }
 
@@ -644,8 +695,107 @@ public final class InventorySortingHandler {
         return false;
     }
 
+    private static boolean isEnchantedBookOrTool(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(net.minecraft.world.item.Items.ENCHANTED_BOOK)
+                || stack.has(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            return true;
+        }
+        return stack.has(net.minecraft.core.component.DataComponents.TOOL)
+                || stack.has(net.minecraft.core.component.DataComponents.WEAPON)
+                || stack.isDamageableItem();
+    }
+
+    private static void moveBetweenInventoryAndHotbar(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, Inventory playerInv, Slot sourceSlot) {
+        if (!sourceSlot.hasItem()) {
+            return;
+        }
+        boolean fromHotbar = isHotbarSlot(sourceSlot, playerInv);
+        for (Slot target : menu.slots) {
+            if (!target.isActive() || target == sourceSlot || !isPlayerSlot(target, playerInv) || isSlotLocked(target, playerInv)) {
+                continue;
+            }
+            if (fromHotbar == isHotbarSlot(target, playerInv)) {
+                continue;
+            }
+            if (!target.hasItem() && target.mayPlace(sourceSlot.getItem())) {
+                SlotLockingHandler.swapMenuSlots(gm, menu, player, sourceSlot.index, target.index);
+                return;
+            }
+        }
+    }
+
+    private static boolean moveToPlayerCraftingGrid(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, Slot sourceSlot) {
+        if (!sourceSlot.hasItem()) {
+            return false;
+        }
+        ItemStack source = sourceSlot.getItem();
+        List<Slot> craftSlots = new ArrayList<>(4);
+        for (Slot s : menu.slots) {
+            if (s.isActive() && s.container instanceof CraftingContainer && s.mayPlace(source)) {
+                craftSlots.add(s);
+            }
+        }
+        if (craftSlots.isEmpty()) {
+            return false;
+        }
+        boolean hasSpace = false;
+        for (Slot cs : craftSlots) {
+            ItemStack existing = cs.getItem();
+            if (existing.isEmpty() || (ItemStack.isSameItemSameComponents(existing, source) && existing.getCount() < cs.getMaxStackSize(source))) {
+                hasSpace = true;
+                break;
+            }
+        }
+        if (!hasSpace) {
+            return false;
+        }
+        gm.handleContainerInput(menu.containerId, sourceSlot.index, 0, ContainerInput.PICKUP, player);
+        if (menu.getCarried().isEmpty()) {
+            return false;
+        }
+        // 1. Merge into matching partial crafting grid slots first
+        for (Slot cs : craftSlots) {
+            if (menu.getCarried().isEmpty()) break;
+            ItemStack existing = cs.getItem();
+            if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, menu.getCarried()) && existing.getCount() < cs.getMaxStackSize(menu.getCarried())) {
+                gm.handleContainerInput(menu.containerId, cs.index, 0, ContainerInput.PICKUP, player);
+            }
+        }
+        // 2. Place remaining items into empty crafting grid slots
+        for (Slot cs : craftSlots) {
+            if (menu.getCarried().isEmpty()) break;
+            if (!cs.hasItem()) {
+                gm.handleContainerInput(menu.containerId, cs.index, 0, ContainerInput.PICKUP, player);
+            }
+        }
+        // 3. Return any overflow back to the original slot
+        if (!menu.getCarried().isEmpty()) {
+            gm.handleContainerInput(menu.containerId, sourceSlot.index, 0, ContainerInput.PICKUP, player);
+        }
+        return true;
+    }
+
+    private static boolean matchesQuickMoveStack(ItemStack anchor, ItemStack candidate) {
+        if (!candidate.is(anchor.getItem())) {
+            return false;
+        }
+        var anchorStored = anchor.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+        if (anchorStored != null) {
+            return Objects.equals(anchorStored, candidate.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS));
+        }
+        var anchorEnchants = anchor.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        if (anchorEnchants != null && !anchorEnchants.isEmpty()) {
+            return Objects.equals(anchorEnchants, candidate.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS));
+        }
+        var candidateEnchants = candidate.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        return candidateEnchants == null || candidateEnchants.isEmpty();
+    }
+
     private static void quickMoveMatchingStacks(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, Inventory playerInv, Slot anchorSlot) {
-        Item targetItem = anchorSlot.getItem().getItem();
+        ItemStack anchorStack = anchorSlot.getItem();
         boolean sourceInPlayer = isPlayerSlot(anchorSlot, playerInv);
         SlotLockingHandler.UnlockedCapacityTracker tracker = sourceInPlayer
                 ? null
@@ -653,7 +803,7 @@ public final class InventorySortingHandler {
         for (Slot s : menu.slots) {
             if (!s.isActive() || s instanceof ResultSlot || !s.hasItem()) continue;
             boolean sInPlayer = isPlayerSlot(s, playerInv);
-            if (sourceInPlayer == sInPlayer && !isSlotLocked(s, playerInv) && s.getItem().is(targetItem)
+            if (sourceInPlayer == sInPlayer && !isSlotLocked(s, playerInv) && matchesQuickMoveStack(anchorStack, s.getItem())
                     && (tracker == null || tracker.tryReserve(s.getItem()))) {
                 gm.handleContainerInput(menu.containerId, s.index, 0, ContainerInput.QUICK_MOVE, player);
             }
@@ -743,9 +893,13 @@ public final class InventorySortingHandler {
             return true;
         }
 
-        if (dragMode == 0 && pendingBundleDragMode != 0 && hoveredSlot != oldSelectedSlot) {
-            dragMode = pendingBundleDragMode;
-            pendingBundleDragMode = 0;
+        if (dragMode == 0 && pendingBundleDragButton != -1 && hoveredSlot != oldSelectedSlot
+                && cfg.enableBundleDragTransfer && menu.getCarried().getItem() instanceof BundleItem) {
+            dragMode = (pendingBundleDragButton == InputConstants.MOUSE_BUTTON_LEFT) ? 2 : 3;
+            pendingBundleDragButton = -1;
+            if (oldSelectedSlot != null) {
+                DRAGGED_SLOTS.add(oldSelectedSlot.index);
+            }
             if (screen instanceof AbstractContainerScreenQuickCraftAccessor acc) {
                 acc.lockInventory$disableQuickCrafting(0);
                 acc.lockInventory$disableQuickCrafting(1);
@@ -756,6 +910,25 @@ public final class InventorySortingHandler {
             return dragMode != 0;
         }
         DRAGGED_SLOTS.add(hoveredSlot.index);
+
+        if (dragMode == 2 && cfg.enableBundleDragTransfer && menu.getCarried().getItem() instanceof BundleItem) {
+            if (hoveredSlot.hasItem() && !(hoveredSlot instanceof ResultSlot) && !isSlotLocked(hoveredSlot, playerInv)) {
+                ItemStack target = hoveredSlot.getItem();
+                if (!(target.getItem() instanceof BundleItem) && canInsertAnyIntoBundle(menu.getCarried(), target)) {
+                    gm.handleContainerInput(menu.containerId, hoveredSlot.index, 0, ContainerInput.PICKUP, player);
+                }
+            }
+            return true;
+        }
+        if (dragMode == 3 && cfg.enableBundleDragTransfer && menu.getCarried().getItem() instanceof BundleItem) {
+            if (!(hoveredSlot instanceof ResultSlot) && !isSlotLocked(hoveredSlot, playerInv)) {
+                ItemStack target = hoveredSlot.getItem();
+                if (!(target.getItem() instanceof BundleItem) && canExtractBundleIntoSlot(menu.getCarried(), hoveredSlot)) {
+                    gm.handleContainerInput(menu.containerId, hoveredSlot.index, 1, ContainerInput.PICKUP, player);
+                }
+            }
+            return true;
+        }
 
         if (dragMode == 4 && cfg.enableQuickMoveStack && isQuickMoveStackDown(mc) && menu.getCarried().isEmpty() && !(hoveredSlot instanceof ResultSlot)) {
             if (hoveredSlot.hasItem() && !isSlotLocked(hoveredSlot, playerInv)
@@ -769,16 +942,6 @@ public final class InventorySortingHandler {
                 quickMoveMatchingStacks(gm, menu, player, playerInv, hoveredSlot);
             }
             return true;
-        }
-        if ((dragMode == 2 || dragMode == 3) && cfg.enableBundleDragTransfer && menu.getCarried().getItem() instanceof BundleItem) {
-            if (dragMode == 2 && hoveredSlot.hasItem()) {
-                gm.handleContainerInput(menu.containerId, hoveredSlot.index, 0, ContainerInput.PICKUP, player);
-                return true;
-            }
-            if (dragMode == 3 && !hoveredSlot.hasItem()) {
-                gm.handleContainerInput(menu.containerId, hoveredSlot.index, 1, ContainerInput.PICKUP, player);
-                return true;
-            }
         }
         return false;
     }
@@ -842,7 +1005,7 @@ public final class InventorySortingHandler {
             }
         }
         dragMode = 0;
-        pendingBundleDragMode = 0;
+        pendingBundleDragButton = -1;
         DRAGGED_SLOTS.clear();
         EVEN_DISTRIBUTE_SLOTS.clear();
         oldSelectedSlot = null;
@@ -1137,11 +1300,12 @@ public final class InventorySortingHandler {
         for (int i = 0; i < slots.size(); i++) {
             Slot dst = slots.get(i);
             ItemStack dstStack = dst.getItem();
-            if (dstStack.isEmpty() || dstStack.getCount() >= dstStack.getMaxStackSize()) continue;
+            if (dstStack.isEmpty() || dstStack.getCount() >= dstStack.getMaxStackSize() || isInteractiveContainerItem(dstStack))
+                continue;
             for (int j = i + 1; j < slots.size(); j++) {
                 Slot src = slots.get(j);
                 ItemStack srcStack = src.getItem();
-                if (srcStack.isEmpty()) continue;
+                if (srcStack.isEmpty() || isInteractiveContainerItem(srcStack)) continue;
                 if (ItemStack.isSameItemSameComponents(dstStack, srcStack)) {
                     moveSlotContents(gm, menu, player, slots, src, dst);
                     dstStack = dst.getItem();
@@ -1152,20 +1316,31 @@ public final class InventorySortingHandler {
         // Phase 2: Rank non-empty slot indices by sorted ItemStack order
         final Comparator<ItemStack> finalCmp = createItemComparator(ascending);
 
-        List<Integer> nonEmptyPositions = new ArrayList<>();
-        for (int i = 0; i < slots.size(); i++) {
-            if (slots.get(i).hasItem()) {
-                nonEmptyPositions.add(i);
-            }
-        }
-        nonEmptyPositions.sort((a, b) -> finalCmp.compare(slots.get(a).getItem(), slots.get(b).getItem()));
+        boolean hasAnyEmptySlot = findSafeStorageEmptySlot(menu, player.getInventory(), slots, null, null, ItemStack.EMPTY) != null;
 
-        // desiredSourcePos[targetPos] = original position in `slots` whose item belongs at `targetPos` (-1 = empty)
         int n = slots.size();
         int[] desiredSourcePos = new int[n];
         java.util.Arrays.fill(desiredSourcePos, -1);
-        for (int targetPos = 0; targetPos < nonEmptyPositions.size(); targetPos++) {
-            desiredSourcePos[targetPos] = nonEmptyPositions.get(targetPos);
+
+        List<Integer> movablePositions = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            ItemStack st = slots.get(i).getItem();
+            if (st.isEmpty()) continue;
+            if (!hasAnyEmptySlot && isInteractiveContainerItem(st)) {
+                // Pin interactive containers in place when no empty slot is available for a safe 3-way swap
+                desiredSourcePos[i] = i;
+            } else {
+                movablePositions.add(i);
+            }
+        }
+        movablePositions.sort((a, b) -> finalCmp.compare(slots.get(a).getItem(), slots.get(b).getItem()));
+
+        int movableIdx = 0;
+        for (int targetPos = 0; targetPos < n && movableIdx < movablePositions.size(); targetPos++) {
+            if (desiredSourcePos[targetPos] != -1) {
+                continue;
+            }
+            desiredSourcePos[targetPos] = movablePositions.get(movableIdx++);
         }
 
         // currentSourceAt[pos] = which original slot's item is currently sitting at `pos`
@@ -1190,7 +1365,9 @@ public final class InventorySortingHandler {
             if (fromPos == targetPos) {
                 continue;
             }
-            moveSlotContents(gm, menu, player, slots, slots.get(fromPos), slots.get(targetPos));
+            if (!moveSlotContents(gm, menu, player, slots, slots.get(fromPos), slots.get(targetPos))) {
+                continue;
+            }
 
             // Update live tracking arrays after swapping fromPos <-> targetPos
             currentSourceAt[targetPos] = neededSource;
@@ -1215,53 +1392,99 @@ public final class InventorySortingHandler {
                 .thenComparingInt(s -> s.getComponents().hashCode());
     }
 
+    private static boolean canInsertAnyIntoBundle(ItemStack bundleStack, ItemStack candidate) {
+        if (bundleStack.isEmpty() || candidate.isEmpty() || !candidate.getItem().canFitInsideContainerItems()) {
+            return false;
+        }
+        var contents = bundleStack.get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
+        if (contents == null) {
+            return true;
+        }
+        float currentWeight = contents.weight().map(org.apache.commons.lang3.math.Fraction::floatValue).result().orElse(0.0f);
+        float singleItemWeight = 1.0f / Math.max(1, candidate.getMaxStackSize());
+        return currentWeight + singleItemWeight <= 1.0001f;
+    }
+
+    private static boolean canExtractBundleIntoSlot(ItemStack bundleStack, Slot targetSlot) {
+        var contents = bundleStack.get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
+        if (contents == null || contents.isEmpty()) {
+            return false;
+        }
+        if (!targetSlot.hasItem()) {
+            return targetSlot.mayPlace(contents.items().getFirst().create());
+        }
+        ItemStack existing = targetSlot.getItem();
+        if (existing.getCount() >= targetSlot.getMaxStackSize(existing)) {
+            return false;
+        }
+        for (var template : contents.items()) {
+            ItemStack item = template.create();
+            if (ItemStack.isSameItemSameComponents(item, existing)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isInteractiveContainerItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
-        if (stack.getItem() instanceof BundleItem || stack.is(net.minecraft.world.item.Items.ENDER_CHEST)) {
+        if (stack.getItem() instanceof BundleItem) {
             return true;
         }
-        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem
-                && blockItem.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock) {
-            return true;
+        if (EASY_SHULKER_BOXES_LOADED) {
+            if (stack.is(net.minecraft.world.item.Items.ENDER_CHEST)) {
+                return true;
+            }
+            return stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                    && blockItem.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock;
         }
-        return stack.has(net.minecraft.core.component.DataComponents.CONTAINER);
+        return false;
     }
 
-    private static void moveSlotContents(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, List<Slot> sectionSlots, Slot fromSlot, Slot toSlot) {
-        boolean involvesInteractiveContainer = fromSlot.hasItem() && toSlot.hasItem()
-                && (isInteractiveContainerItem(fromSlot.getItem())
-                || isInteractiveContainerItem(toSlot.getItem()));
-        if (involvesInteractiveContainer) {
-            Slot tempEmpty = null;
-            for (Slot s : sectionSlots) {
-                if (!s.hasItem() && s != fromSlot && s != toSlot) {
-                    tempEmpty = s;
-                    break;
-                }
-            }
-            if (tempEmpty == null) {
-                Inventory playerInv = player.getInventory();
-                for (Slot s : menu.slots) {
-                    if (s.isActive() && !s.hasItem() && isPlayerSlot(s, playerInv) && !isSlotLocked(s, playerInv)) {
-                        tempEmpty = s;
-                        break;
-                    }
-                }
-            }
-            if (tempEmpty != null) {
-                // 3-way swap via empty slot so a Bundle and another item never click onto each other
-                gm.handleContainerInput(menu.containerId, toSlot.index, 0, ContainerInput.PICKUP, player);
-                gm.handleContainerInput(menu.containerId, tempEmpty.index, 0, ContainerInput.PICKUP, player);
-                gm.handleContainerInput(menu.containerId, fromSlot.index, 0, ContainerInput.PICKUP, player);
-                gm.handleContainerInput(menu.containerId, toSlot.index, 0, ContainerInput.PICKUP, player);
-                gm.handleContainerInput(menu.containerId, tempEmpty.index, 0, ContainerInput.PICKUP, player);
-                gm.handleContainerInput(menu.containerId, fromSlot.index, 0, ContainerInput.PICKUP, player);
-                return;
+    private static @Nullable Slot findSafeStorageEmptySlot(AbstractContainerMenu menu, Inventory playerInv, List<Slot> sectionSlots, Slot exclude1, Slot exclude2, ItemStack itemToHold) {
+        for (Slot s : sectionSlots) {
+            if (!s.hasItem() && s != exclude1 && s != exclude2 && s.mayPlace(itemToHold)) {
+                return s;
             }
         }
+        for (Slot s : menu.slots) {
+            if (s.isActive() && !s.hasItem() && s != exclude1 && s != exclude2
+                    && s.container == playerInv && s.getContainerSlot() >= 0 && s.getContainerSlot() < 36
+                    && !isSlotLocked(s, playerInv) && s.mayPlace(itemToHold)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static boolean moveSlotContents(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, List<Slot> sectionSlots, Slot fromSlot, Slot toSlot) {
+        boolean involvesInteractiveContainer = (fromSlot.hasItem() && isInteractiveContainerItem(fromSlot.getItem()))
+                || (toSlot.hasItem() && isInteractiveContainerItem(toSlot.getItem()));
+        if (involvesInteractiveContainer && fromSlot.hasItem() && toSlot.hasItem()) {
+            Inventory playerInv = player.getInventory();
+            Slot tempEmpty = findSafeStorageEmptySlot(menu, playerInv, sectionSlots, fromSlot, toSlot, toSlot.getItem());
+            if (tempEmpty != null) {
+                // 3-way swap via verified empty storage slot so a Bundle/Shulker Box and another item never click onto each other
+                gm.handleContainerInput(menu.containerId, toSlot.index, 0, ContainerInput.PICKUP, player);
+                gm.handleContainerInput(menu.containerId, tempEmpty.index, 0, ContainerInput.PICKUP, player);
+                if (!menu.getCarried().isEmpty()) {
+                    // Revert safely if tempEmpty did not accept the full stack
+                    gm.handleContainerInput(menu.containerId, toSlot.index, 0, ContainerInput.PICKUP, player);
+                    return false;
+                }
+                gm.handleContainerInput(menu.containerId, fromSlot.index, 0, ContainerInput.PICKUP, player);
+                gm.handleContainerInput(menu.containerId, toSlot.index, 0, ContainerInput.PICKUP, player);
+                gm.handleContainerInput(menu.containerId, tempEmpty.index, 0, ContainerInput.PICKUP, player);
+                gm.handleContainerInput(menu.containerId, fromSlot.index, 0, ContainerInput.PICKUP, player);
+                return true;
+            }
+            // No empty slot available: skip swapping rather than clicking an item onto a Bundle/Shulker Box
+            return false;
+        }
         SlotLockingHandler.swapMenuSlots(gm, menu, player, fromSlot.index, toSlot.index);
+        return true;
     }
 
     private static boolean matchesSearchQuery(Minecraft mc, LocalPlayer player, ItemStack stack, String rawQuery) {

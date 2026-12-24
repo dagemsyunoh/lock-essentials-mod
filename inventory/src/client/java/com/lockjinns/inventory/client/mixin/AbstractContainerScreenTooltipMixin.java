@@ -61,7 +61,7 @@ public abstract class AbstractContainerScreenTooltipMixin<T extends AbstractCont
 
         //? if >=26.4 {
         /*SlotWidget hoveredWidget = this.getHoveredSlot();
-        ContainerTooltipRenderer.trackedHoveredSlot26_4 = (hoveredWidget != null && this.menu.getCarried().isEmpty()) ? hoveredWidget.slot() : null;
+        ContainerTooltipRenderer.trackedHoveredSlot26_4 = hoveredWidget != null ? hoveredWidget.slot() : null;
         *///?}
 
         ItemStack carried = this.menu.getCarried();

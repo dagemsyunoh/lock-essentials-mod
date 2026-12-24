@@ -55,9 +55,21 @@ public class CustomHungerHud {
             );
 
     private static final Identifier HEART_FULL =
-            Identifier.withDefaultNamespace("hud/heart/full");
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/full");
     private static final Identifier HEART_HALF =
             Identifier.withDefaultNamespace("hud/heart/half");
+    private static final Identifier HEART_HARDCORE_FULL =
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/hardcore_full");
+    private static final Identifier HEART_HARDCORE_HALF =
+            Identifier.withDefaultNamespace("hud/heart/hardcore_half");
+    private static final Identifier LAYER_FULL =
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/layer_full");
+    private static final Identifier LAYER_HALF =
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/layer_half");
+    private static final Identifier LAYER_HARDCORE_FULL =
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/layer_hardcore_full");
+    private static final Identifier LAYER_HARDCORE_HALF =
+            Identifier.fromNamespaceAndPath("lock-core", "hud/heart/layer_hardcore_half");
 
     private static final RandomSource RANDOM = RandomSource.create();
     private static final float MAX_EXHAUSTION = 4.0F;
@@ -376,36 +388,75 @@ public class CustomHungerHud {
 
         if (targetHealth <= currentHealth) return;
 
+        var level = Minecraft.getInstance().level;
+        boolean hardcore = level != null && level.getLevelData().isHardcore();
+
         int leftX = graphics.guiWidth() / 2 - 91;
-        int baseY = graphics.guiHeight() - 39;
+        int baseY = graphics.guiHeight() - 39 - HudBarState.getExtraBarLift();
 
-        int currentTier = Math.max(
-                1,
-                (int) Math.ceil(currentHealth / 20.0)
-        );
-        int tierStartHp = (currentTier - 1) * 20;
-        int shownStart = Math.max(tierStartHp, currentHealth);
-        int shownEnd = Math.min(currentTier * 20, targetHealth);
+        int startTier = Math.max(1, (int) Math.ceil((currentHealth + 1) / 20.0));
+        int endTier = Math.max(startTier, (int) Math.ceil(targetHealth / 20.0));
 
-        for (int i = 0; i < 10; i++) {
-            int heartStart = tierStartHp + i * 2;
-            int heartEnd = heartStart + 2;
+        for (int tier = startTier; tier <= endTier; tier++) {
+            boolean secondLayer = tier > 1;
+            int tierStartHp = (tier - 1) * 20;
+            int shownStart = Math.max(tierStartHp, currentHealth);
+            int shownEnd = Math.min(tier * 20, targetHealth);
 
-            if (heartEnd <= shownStart || heartStart >= shownEnd) continue;
+            for (int i = 0; i < 10; i++) {
+                int heartStart = tierStartHp + i * 2;
+                int heartEnd = heartStart + 2;
 
-            int x = leftX + i * 8;
-            Identifier sprite = heartStart + 1 < shownEnd
-                    ? HEART_FULL
-                    : HEART_HALF;
+                if (heartEnd <= shownStart || heartStart >= shownEnd) continue;
 
-            graphics.blitSprite(
-                    //~ if >=26.4 'RenderPipelines.GUI_TEXTURED' -> 'GuiPipeline.TEXTURED'
-                    RenderPipelines.GUI_TEXTURED,
-                    sprite,
-                    x, baseY, 9, 9,
-                    pulseTint
-            );
+                int x = leftX + i * 8;
+                boolean halfHeart = !(heartStart + 1 < shownEnd);
+                Identifier sprite = resolvePreviewHeartSprite(player, hardcore, halfHeart, secondLayer);
+
+                if ((player.hasEffect(MobEffects.WITHER) || player.hasEffect(MobEffects.POISON)) && secondLayer) {
+                    int effectRgb = player.hasEffect(MobEffects.POISON) ? 0xFF6B851D : 0xFF474242;
+                    int shineRgb = player.hasEffect(MobEffects.POISON) ? 0x00FFFFFF : 0x00A8A3A3;
+                    Identifier recolored = com.lockjinns.core.render.RenderUtils.getOrCreateRecoloredHeart(sprite, effectRgb, shineRgb);
+                    if (recolored != null) {
+                        //~ if >=26.4 'RenderPipelines.GUI_TEXTURED' -> 'GuiPipeline.TEXTURED'
+                        graphics.blit(RenderPipelines.GUI_TEXTURED, recolored, x, baseY, 0, 0, 9, 9, 9, 9, pulseTint);
+                        continue;
+                    }
+                }
+
+                graphics.blitSprite(
+                        //~ if >=26.4 'RenderPipelines.GUI_TEXTURED' -> 'GuiPipeline.TEXTURED'
+                        RenderPipelines.GUI_TEXTURED,
+                        sprite,
+                        x, baseY, 9, 9,
+                        pulseTint
+                );
+            }
         }
+    }
+
+    private static Identifier resolvePreviewHeartSprite(LocalPlayer player, boolean hardcore, boolean halfHeart, boolean secondLayer) {
+        if (secondLayer) {
+            if (hardcore) {
+                return halfHeart ? LAYER_HARDCORE_HALF : LAYER_HARDCORE_FULL;
+            }
+            return halfHeart ? LAYER_HALF : LAYER_FULL;
+        }
+        String hcPrefix = hardcore ? "hardcore_" : "";
+        String sizeSuffix = halfHeart ? "half" : "full";
+        if (player.hasEffect(MobEffects.WITHER)) {
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "withered_" + sizeSuffix);
+        }
+        if (player.hasEffect(MobEffects.POISON)) {
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "poisoned_" + sizeSuffix);
+        }
+        if (player.isFullyFrozen()) {
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "frozen_" + sizeSuffix);
+        }
+        if (hardcore) {
+            return halfHeart ? HEART_HARDCORE_HALF : HEART_HARDCORE_FULL;
+        }
+        return halfHeart ? HEART_HALF : HEART_FULL;
     }
 
     public static void drawIconSlot(

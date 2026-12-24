@@ -157,7 +157,7 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void lockInventory$renderSortingTooltips(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-        InventorySortingHandler.renderButtonTooltips(graphics, this.menu, this.font, graphics.mouseX(), graphics.mouseY());
+        InventorySortingHandler.renderButtonTooltips(graphics, this.font, graphics.mouseX(), graphics.mouseY());
     }
     *///?} else {
     @Inject(method = "extractSlots", at = @At("HEAD"))
@@ -223,7 +223,7 @@ public abstract class AbstractContainerScreenSortingMixin<T extends AbstractCont
 
     @Inject(method = "extractTooltip", at = @At("HEAD"))
     private void lockInventory$renderSortingTooltips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        InventorySortingHandler.renderButtonTooltips(graphics, this.menu, this.font, mouseX, mouseY);
+        InventorySortingHandler.renderButtonTooltips(graphics, this.font, mouseX, mouseY);
     }
     //?}
 

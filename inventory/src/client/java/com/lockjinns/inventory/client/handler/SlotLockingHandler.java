@@ -246,7 +246,8 @@ public final class SlotLockingHandler {
         }
 
         // Block vanilla Shift + Click quick-move from a container into player inventory if only empty locked slots are free
-        if (!isPlayerSlot(hoveredSlot, playerInv) && hoveredSlot.hasItem() && mc.hasShiftDown()
+        if (!(hoveredSlot instanceof net.minecraft.world.inventory.ResultSlot)
+                && !isPlayerSlot(hoveredSlot, playerInv) && hoveredSlot.hasItem() && mc.hasShiftDown()
                 && !canAcceptItemIntoUnlockedPlayerSlots(menu, playerInv, hoveredSlot.getItem())) {
             return true;
         }

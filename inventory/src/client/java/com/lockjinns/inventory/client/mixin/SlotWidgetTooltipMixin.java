@@ -40,10 +40,8 @@ public abstract class SlotWidgetTooltipMixin extends AbstractWidget {
     @Inject(method = "extractTooltipForNextRenderPass", at = @At("HEAD"), cancellable = true)
     private void lockInventory$suppressVanillaSlotTooltip(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (this.slot.isActive() && this.slot.hasItem() && (this.isHovered() || (this.isFocused() && this.minecraft.getLastInputType().isKeyboard()))) {
-            if (this.minecraft.player.containerMenu.getCarried().isEmpty() || this.showTooltipWithItemInHand()) {
-                if (ContainerTooltipRenderer.shouldRenderTooltip(this.slot.getItem())) {
-                    ci.cancel();
-                }
+            if (ContainerTooltipRenderer.shouldRenderTooltip(this.slot.getItem())) {
+                ci.cancel();
             }
         }
     }

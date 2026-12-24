@@ -376,7 +376,7 @@ public final class ContainerTooltipRenderer {
             int badgeColor = 0;
 
             // Direction 1: Carried stack is an item being inserted into an interactive container in the inventory
-            if (isRegularItem(carriedStack) && isSupportedInsertableContainer(slotStack, cfg)) {
+            if (isSupportedInsertableContainer(slotStack, cfg)) {
                 badgeColor = evaluateInsertStatusColor(slotStack, carriedStack, cfg);
             }
 
