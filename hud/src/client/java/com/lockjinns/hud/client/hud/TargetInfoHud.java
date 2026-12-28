@@ -53,6 +53,7 @@ public class TargetInfoHud {
     private static final Map<Integer, CuringProgressData> JADE_ENTITY_GROWTH = new HashMap<>();
     private static final Map<Integer, CuringProgressData> JADE_NEXT_ENTITY_DROP = new HashMap<>();
     private static final Map<Integer, String> JADE_ANIMAL_OWNER = new HashMap<>();
+    private static final Map<Integer, List<ItemStack>> JADE_ENTITY_INVENTORY = new HashMap<>();
     private static final Map<String, FurnaceProgressData> JADE_FURNACE_PROGRESS = new HashMap<>();
     private static final Map<String, List<ItemStack>> OPENED_CONTAINER_CACHE = new HashMap<>();
     private static final Set<String> PLACED_CONTAINER_BLOCKS = new HashSet<>();
@@ -852,109 +853,7 @@ public class TargetInfoHud {
             }
         }
     }
-
-    public static void applyJadeServerEntityData(ClientLevel level, int entityId, net.minecraft.nbt.CompoundTag tag) {
-        if (level == null || tag == null) return;
-        net.minecraft.nbt.Tag rawEffectsTag = tag.contains("minecraft:potion_effects")
-                ? tag.get("minecraft:potion_effects")
-                : tag.get("jade:potion_effects");
-
-        switch (rawEffectsTag) {
-            case net.minecraft.nbt.CompoundTag effectsComp -> {
-                var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
-                var listOpt = effectsComp.getList("Effects").or(() -> effectsComp.getList("effects"));
-                if (listOpt.isPresent()) {
-                    List<MobEffectInstance> parsed = new ArrayList<>();
-                    for (net.minecraft.nbt.Tag entryTag : listOpt.get()) {
-                        if (entryTag instanceof net.minecraft.nbt.CompoundTag entryComp) {
-                            MobEffectInstance.CODEC.parse(ops, entryComp).result().ifPresent(parsed::add);
-                        }
-                    }
-                    JADE_ENTITY_EFFECTS.put(entityId, new EntityEffectsData(parsed, System.currentTimeMillis()));
-                } else {
-                    JADE_ENTITY_EFFECTS.remove(entityId);
-                }
-            }
-            case net.minecraft.nbt.ByteArrayTag bytes when bytes.getAsByteArray().length != 0 -> {
-                io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(bytes.getAsByteArray());
-                try {
-                    net.minecraft.network.RegistryFriendlyByteBuf regBuf =
-                            new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
-                    int count = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
-                    List<MobEffectInstance> parsed = new ArrayList<>(count);
-                    for (int i = 0; i < count; i++) {
-                        parsed.add(MobEffectInstance.STREAM_CODEC.decode(regBuf));
-                        net.minecraft.network.codec.ByteBufCodecs.LONG.decode(regBuf);
-                        net.minecraft.network.codec.ByteBufCodecs.LONG.decode(regBuf);
-                    }
-                    JADE_ENTITY_EFFECTS.put(entityId, new EntityEffectsData(parsed, System.currentTimeMillis()));
-                } catch (Throwable ignored) {
-                } finally {
-                    rawBuf.release();
-                }
-            }
-            case null, default -> JADE_ENTITY_EFFECTS.remove(entityId);
-        }
-
-        net.minecraft.nbt.Tag rawCuringTag = tag.contains("minecraft:zombie_villager")
-                ? tag.get("minecraft:zombie_villager")
-                : tag.get("jade:zombie_villager");
-        if (rawCuringTag instanceof net.minecraft.nbt.NumericTag numTag) {
-            int ticks = numTag.intValue();
-            if (ticks > 0) {
-                JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
-            } else {
-                JADE_ZOMBIE_CURING.remove(entityId);
-            }
-        } else if (rawCuringTag instanceof net.minecraft.nbt.CompoundTag curingComp) {
-            int ticks = curingComp.getIntOr("ConversionTime", curingComp.getIntOr("time", -1));
-            if (ticks > 0) {
-                JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
-            } else {
-                JADE_ZOMBIE_CURING.remove(entityId);
-            }
-        } else if (rawCuringTag instanceof net.minecraft.nbt.ByteArrayTag curingBytes && curingBytes.getAsByteArray().length > 0) {
-            io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(curingBytes.getAsByteArray());
-            try {
-                net.minecraft.network.RegistryFriendlyByteBuf regBuf =
-                        new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
-                int ticks = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
-                if (ticks > 0) {
-                    JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
-                } else {
-                    JADE_ZOMBIE_CURING.remove(entityId);
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                rawBuf.release();
-            }
-        }
-
-        decodeJadeTickCountdown(level, tag, "mob_breeding", entityId, JADE_ENTITY_BREEDING);
-        decodeJadeTickCountdown(level, tag, "mob_growth", entityId, JADE_ENTITY_GROWTH);
-        decodeJadeTickCountdown(level, tag, "next_entity_drop", entityId, JADE_NEXT_ENTITY_DROP);
-
-        net.minecraft.nbt.Tag rawOwnerTag = tag.contains("minecraft:animal_owner")
-                ? tag.get("minecraft:animal_owner")
-                : tag.get("jade:animal_owner");
-        if (rawOwnerTag instanceof net.minecraft.nbt.StringTag(String owner)) {
-            if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
-        } else if (rawOwnerTag instanceof net.minecraft.nbt.CompoundTag ownerComp) {
-            String owner = ownerComp.getStringOr("OwnerName", ownerComp.getStringOr("owner", ""));
-            if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
-        } else if (rawOwnerTag instanceof net.minecraft.nbt.ByteArrayTag ownerBytes && ownerBytes.getAsByteArray().length > 0) {
-            io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(ownerBytes.getAsByteArray());
-            try {
-                net.minecraft.network.RegistryFriendlyByteBuf regBuf =
-                        new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
-                String owner = net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(regBuf);
-                if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
-            } catch (Throwable ignored) {
-            } finally {
-                rawBuf.release();
-            }
-        }
-    }
+    private static boolean villagerInvHoldActive = false;
 
     private static void decodeJadeTickCountdown(
             ClientLevel level,
@@ -1070,6 +969,155 @@ public class TargetInfoHud {
             return !OPENED_CONTAINER_CACHE.containsKey(neighborKey) && !PLACED_CONTAINER_BLOCKS.contains(neighborKey);
         }
         return true;
+    }
+
+    public static void applyJadeServerEntityData(ClientLevel level, int entityId, net.minecraft.nbt.CompoundTag tag) {
+        if (level == null || tag == null) return;
+        net.minecraft.nbt.Tag rawEffectsTag = tag.contains("minecraft:potion_effects")
+                ? tag.get("minecraft:potion_effects")
+                : tag.get("jade:potion_effects");
+
+        switch (rawEffectsTag) {
+            case net.minecraft.nbt.CompoundTag effectsComp -> {
+                var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+                var listOpt = effectsComp.getList("Effects").or(() -> effectsComp.getList("effects"));
+                if (listOpt.isPresent()) {
+                    List<MobEffectInstance> parsed = new ArrayList<>();
+                    for (net.minecraft.nbt.Tag entryTag : listOpt.get()) {
+                        if (entryTag instanceof net.minecraft.nbt.CompoundTag entryComp) {
+                            MobEffectInstance.CODEC.parse(ops, entryComp).result().ifPresent(parsed::add);
+                        }
+                    }
+                    JADE_ENTITY_EFFECTS.put(entityId, new EntityEffectsData(parsed, System.currentTimeMillis()));
+                } else {
+                    JADE_ENTITY_EFFECTS.remove(entityId);
+                }
+            }
+            case net.minecraft.nbt.ByteArrayTag bytes when bytes.getAsByteArray().length != 0 -> {
+                io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(bytes.getAsByteArray());
+                try {
+                    net.minecraft.network.RegistryFriendlyByteBuf regBuf =
+                            new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
+                    int count = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
+                    List<MobEffectInstance> parsed = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        parsed.add(MobEffectInstance.STREAM_CODEC.decode(regBuf));
+                        net.minecraft.network.codec.ByteBufCodecs.LONG.decode(regBuf);
+                        net.minecraft.network.codec.ByteBufCodecs.LONG.decode(regBuf);
+                    }
+                    JADE_ENTITY_EFFECTS.put(entityId, new EntityEffectsData(parsed, System.currentTimeMillis()));
+                } catch (Throwable ignored) {
+                } finally {
+                    rawBuf.release();
+                }
+            }
+            case null, default -> JADE_ENTITY_EFFECTS.remove(entityId);
+        }
+
+        net.minecraft.nbt.Tag rawCuringTag = tag.contains("minecraft:zombie_villager")
+                ? tag.get("minecraft:zombie_villager")
+                : tag.get("jade:zombie_villager");
+        if (rawCuringTag instanceof net.minecraft.nbt.NumericTag numTag) {
+            int ticks = numTag.intValue();
+            if (ticks > 0) {
+                JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
+            } else {
+                JADE_ZOMBIE_CURING.remove(entityId);
+            }
+        } else if (rawCuringTag instanceof net.minecraft.nbt.CompoundTag curingComp) {
+            int ticks = curingComp.getIntOr("ConversionTime", curingComp.getIntOr("time", -1));
+            if (ticks > 0) {
+                JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
+            } else {
+                JADE_ZOMBIE_CURING.remove(entityId);
+            }
+        } else if (rawCuringTag instanceof net.minecraft.nbt.ByteArrayTag curingBytes && curingBytes.getAsByteArray().length > 0) {
+            io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(curingBytes.getAsByteArray());
+            try {
+                net.minecraft.network.RegistryFriendlyByteBuf regBuf =
+                        new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
+                int ticks = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
+                if (ticks > 0) {
+                    JADE_ZOMBIE_CURING.put(entityId, new CuringProgressData(ticks, System.currentTimeMillis()));
+                } else {
+                    JADE_ZOMBIE_CURING.remove(entityId);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                rawBuf.release();
+            }
+        }
+
+        decodeJadeTickCountdown(level, tag, "mob_breeding", entityId, JADE_ENTITY_BREEDING);
+        decodeJadeTickCountdown(level, tag, "mob_growth", entityId, JADE_ENTITY_GROWTH);
+        decodeJadeTickCountdown(level, tag, "next_entity_drop", entityId, JADE_NEXT_ENTITY_DROP);
+
+        List<ItemStack> parsedEntityItems = decodeJadeItemStorageList(level, tag);
+        if (parsedEntityItems != null) {
+            JADE_ENTITY_INVENTORY.put(entityId, parsedEntityItems);
+        }
+
+        net.minecraft.nbt.Tag rawOwnerTag = tag.contains("minecraft:animal_owner")
+                ? tag.get("minecraft:animal_owner")
+                : tag.get("jade:animal_owner");
+        if (rawOwnerTag instanceof net.minecraft.nbt.StringTag(String owner)) {
+            if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
+        } else if (rawOwnerTag instanceof net.minecraft.nbt.CompoundTag ownerComp) {
+            String owner = ownerComp.getStringOr("OwnerName", ownerComp.getStringOr("owner", ""));
+            if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
+        } else if (rawOwnerTag instanceof net.minecraft.nbt.ByteArrayTag ownerBytes && ownerBytes.getAsByteArray().length > 0) {
+            io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(ownerBytes.getAsByteArray());
+            try {
+                net.minecraft.network.RegistryFriendlyByteBuf regBuf =
+                        new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
+                String owner = net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(regBuf);
+                if (!owner.isEmpty()) JADE_ANIMAL_OWNER.put(entityId, owner);
+            } catch (Throwable ignored) {
+            } finally {
+                rawBuf.release();
+            }
+        }
+    }
+
+    public static void tickVillagerInventoryKeybind(Minecraft mc, net.minecraft.client.@org.jspecify.annotations.Nullable KeyMapping key) {
+        if (key == null) return;
+        HudConfig cfg = HudConfig.INSTANCE;
+        if (cfg.targetVillagerInventoryHoldMode) {
+            //noinspection StatementWithEmptyBody
+            while (key.consumeClick()) {
+            }
+            boolean noScreenOpen = mc.gui.screen() == null;
+            villagerInvHoldActive = noScreenOpen && !key.isUnbound() && com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                    com.mojang.blaze3d.platform.InputConstants.getKey(key.saveString()).getValue()
+            );
+        } else {
+            villagerInvHoldActive = false;
+            boolean toggled = false;
+            while (key.consumeClick()) {
+                cfg.targetShowVillagerInventory = !cfg.targetShowVillagerInventory;
+                toggled = true;
+            }
+            if (toggled) {
+                HudConfig.save();
+            }
+        }
+    }
+
+    private static boolean shouldShowVillagerInventory(HudConfig cfg) {
+        if (cfg.targetVillagerInventoryHoldMode) {
+            return villagerInvHoldActive;
+        }
+        return cfg.targetShowVillagerInventory;
+    }
+
+    public static void clearJadeCaches() {
+        JADE_ENTITY_INVENTORY.clear();
+        JADE_ENTITY_BREEDING.clear();
+        JADE_ENTITY_GROWTH.clear();
+        JADE_NEXT_ENTITY_DROP.clear();
+        JADE_ZOMBIE_CURING.clear();
+        JADE_ANIMAL_OWNER.clear();
+        JADE_ENTITY_EFFECTS.clear();
     }
 
     private static void resetState() {
@@ -2772,50 +2820,85 @@ public class TargetInfoHud {
         String entityName = RenderUtils.resolveCleanEntityName(entity);
         String modName = formatNamespace(entityId.getNamespace());
         if (!(entity instanceof LivingEntity living)) {
-            List<Component> lines = new ArrayList<>();
-            lines.add(Component.literal(entityName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+            if (entity instanceof net.minecraft.world.Container) {
+                JadeCompat.requestEntityIfNeeded(entity);
+            }
+            com.lockjinns.hud.client.config.BlockContentsDisplayMode contentsMode =
+                    (cfg.targetBlockContentsMode != null)
+                            ? cfg.targetBlockContentsMode
+                            : com.lockjinns.hud.client.config.BlockContentsDisplayMode.BOTH;
+            BlockContentsInfo entityContents = (contentsMode != com.lockjinns.hud.client.config.BlockContentsDisplayMode.OFF
+                    && (entity instanceof net.minecraft.world.Container
+                    || entity instanceof net.minecraft.world.entity.vehicle.minecart.MinecartFurnace))
+                    ? getEntityContainerContentsInfo(entity, cfg.targetContainerMaxSlots, cfg.targetSmallContainerExactLayout)
+                    : null;
+            boolean showContentsIcon = (entityContents != null && contentsMode.showsIcon() && !entityContents.entries().isEmpty());
+
+            List<Component> extraLines = new ArrayList<>();
             switch (entity) {
                 case net.minecraft.world.entity.decoration.ItemFrame frame -> {
                     ItemStack framed = frame.getItem();
                     if (!framed.isEmpty()) {
                         String prefix = framed.getCount() > 1 ? (framed.getCount() + "x ") : "";
-                        lines.add(Component.literal(prefix + framed.getHoverName().getString()).withStyle(ChatFormatting.GOLD));
+                        extraLines.add(Component.literal(prefix + framed.getHoverName().getString()).withStyle(ChatFormatting.GOLD));
                     }
                 }
                 case net.minecraft.world.entity.decoration.painting.Painting painting -> {
                     var variantHolder = painting.getVariant();
                     if (variantHolder.isBound()) {
-                        variantHolder.value().title().ifPresent(title -> lines.add(title.copy().withStyle(ChatFormatting.GOLD)));
-                        variantHolder.value().author().ifPresent(author -> lines.add(author.copy().withStyle(ChatFormatting.GRAY)));
+                        variantHolder.value().title().ifPresent(title -> extraLines.add(title.copy().withStyle(ChatFormatting.GOLD)));
+                        variantHolder.value().author().ifPresent(author -> extraLines.add(author.copy().withStyle(ChatFormatting.GRAY)));
                     }
                 }
                 case net.minecraft.world.entity.item.PrimedTnt tnt -> {
                     int fuse = tnt.getFuse();
                     if (fuse > 0) {
-                        lines.add(Component.literal(String.format("Fuse: %.1fs", fuse / 20.0f)).withStyle(ChatFormatting.RED));
+                        extraLines.add(Component.literal(String.format("Fuse: %.1fs", fuse / 20.0f)).withStyle(ChatFormatting.RED));
                     }
                 }
                 default -> {
                 }
             }
-            if (cfg.targetShowModName) {
-                lines.add(Component.literal(modName).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
+            if (entityContents != null && contentsMode.showsText() && !entityContents.labels().isEmpty()) {
+                extraLines.addAll(entityContents.labels());
             }
+            if (cfg.targetShowModName) {
+                extraLines.add(Component.literal(modName).withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
+            }
+
+            Component titleComp = Component.literal(entityName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
             int pad = 6;
-            int maxW = 0;
-            for (Component c : lines) {
+            int maxW = font.width(titleComp);
+            for (Component c : extraLines) {
                 maxW = Math.max(maxW, font.width(c));
             }
+            int widgetH = 0;
+            if (showContentsIcon) {
+                int[] dim = measureContentsWidget(entityContents);
+                widgetH = dim[1];
+                maxW = Math.max(maxW, dim[0]);
+            }
+
+            int titleH = 10;
+            int contentsH = showContentsIcon ? (widgetH + 2) : 0;
+            int footerH = extraLines.isEmpty() ? 0 : (extraLines.size() * 10 - 1);
+            int totalBodyH = titleH + (contentsH + footerH > 0 ? (2 + contentsH + footerH) : 0);
+
             int targetW = Math.max(88, pad * 2 + maxW);
-            int targetH = pad * 2 + lines.size() * 10 - 1;
-            int panelW = morphWidth(targetW);
-            int panelH = morphHeight(targetH);
-            currentRenderedHeight = panelH;
-            int x = cfg.targetInfoAnchor.resolveX(graphics.guiWidth(), panelW, cfg.targetInfoOffsetX);
-            int y = morphY(resolveTargetInfoY(cfg, graphics.guiHeight(), panelH));
-            RenderUtils.drawCardBackground(graphics, x, y, panelW, panelH);
-            for (int i = 0; i < lines.size(); i++) {
-                graphics.text(font, lines.get(i), x + pad, y + pad + i * 10, 0xFFFFFFFF, true);
+            int targetH = pad * 2 + totalBodyH;
+            int[] cardBounds = prepareTargetCard(graphics, cfg, targetW, targetH);
+            int x = cardBounds[0];
+            int y = cardBounds[1];
+            int cursorY = y + pad;
+            graphics.text(font, titleComp, x + pad, cursorY, 0xFFFFFFFF, true);
+            cursorY += 12;
+            if (showContentsIcon) {
+                renderBlockContentsGrid(graphics, x + pad, cursorY, entityContents);
+                cursorY += widgetH + 2;
+            }
+            for (Component c : extraLines) {
+                graphics.text(font, c, x + pad, cursorY, 0xFFFFFFFF, true);
+                cursorY += 10;
             }
             return;
         }
@@ -2857,6 +2940,33 @@ public class TargetInfoHud {
 
         Component ownerLine = getPetOwnerLine(living);
         List<Component> animalStatusLines = getAnimalStatusLines(living);
+        List<ContentEntry> villagerInvEntries = shouldShowVillagerInventory(cfg) ? getVillagerInventoryEntries(living) : List.of();
+        int villagerInvW = villagerInvEntries.isEmpty() ? 0 : (villagerInvEntries.size() * 14 - 1);
+
+        com.lockjinns.hud.client.config.BlockContentsDisplayMode contentsMode =
+                (cfg.targetBlockContentsMode != null)
+                        ? cfg.targetBlockContentsMode
+                        : com.lockjinns.hud.client.config.BlockContentsDisplayMode.BOTH;
+        BlockContentsInfo mountContents = (contentsMode != com.lockjinns.hud.client.config.BlockContentsDisplayMode.OFF
+                && living instanceof net.minecraft.world.entity.animal.equine.AbstractChestedHorse)
+                ? getChestedMountContentsInfo(living, cfg.targetContainerMaxSlots)
+                : null;
+        boolean showMountContentsIcon = (mountContents != null && contentsMode.showsIcon() && !mountContents.entries().isEmpty());
+        int mountWidgetW = 0;
+        int mountWidgetH = 0;
+        if (showMountContentsIcon) {
+            int[] dim = measureContentsWidget(mountContents);
+            mountWidgetW = dim[0];
+            mountWidgetH = dim[1];
+        }
+        List<Component> mountContentLabels = (mountContents != null && contentsMode.showsText())
+                ? mountContents.labels()
+                : List.of();
+        int mountLabelW = 0;
+        for (Component lbl : mountContentLabels) {
+            mountLabelW = Math.max(mountLabelW, font.width(lbl));
+        }
+        int mountContentsW = Math.max(mountWidgetW, mountLabelW);
         long effectElapsedTicks = 0L;
         Collection<MobEffectInstance> rawEffects = living.getActiveEffects();
         if (rawEffects.isEmpty() && JadeCompat.isServerConnected()) {
@@ -2921,7 +3031,7 @@ public class TargetInfoHud {
             effectsW = Math.max(effectsW, font.width(line));
         }
         int healthSectionW = cfg.targetEntityUseHearts ? heartsRowW : barW;
-        int rightContentW = Math.max(healthSectionW, Math.max(headerW, Math.max(ownerW, Math.max(animalW, effectsW))));
+        int rightContentW = Math.max(healthSectionW, Math.max(headerW, Math.max(ownerW, Math.max(animalW, Math.max(effectsW, Math.max(villagerInvW, mountContentsW))))));
         int titleBlockH = wrappedEntityTitle.size() * 11 - 1;
         int rightContentH = titleBlockH + 2 + barH;
         if (ownerLine != null) {
@@ -2929,6 +3039,15 @@ public class TargetInfoHud {
         }
         if (!animalStatusLines.isEmpty()) {
             rightContentH += animalStatusLines.size() * 11;
+        }
+        if (!villagerInvEntries.isEmpty()) {
+            rightContentH += 15;
+        }
+        if (showMountContentsIcon) {
+            rightContentH += mountWidgetH + 2;
+        }
+        if (!mountContentLabels.isEmpty()) {
+            rightContentH += mountContentLabels.size() * 11;
         }
         if (!effectLines.isEmpty()) {
             rightContentH += effectLines.size() * 11;
@@ -2984,6 +3103,20 @@ public class TargetInfoHud {
         }
         for (Component statusLine : animalStatusLines) {
             graphics.text(font, statusLine, rightColX, cursorY, 0xFFFFFFFF, true);
+            cursorY += 11;
+        }
+        if (!villagerInvEntries.isEmpty()) {
+            for (int i = 0; i < villagerInvEntries.size(); i++) {
+                drawMiniSlot(graphics, rightColX + i * 14, cursorY, villagerInvEntries.get(i));
+            }
+            cursorY += 15;
+        }
+        if (showMountContentsIcon) {
+            renderBlockContentsGrid(graphics, rightColX, cursorY, mountContents);
+            cursorY += mountWidgetH + 2;
+        }
+        for (Component lbl : mountContentLabels) {
+            graphics.text(font, lbl, rightColX, cursorY, 0xFFFFFFFF, true);
             cursorY += 11;
         }
         for (Component effectLine : effectLines) {
@@ -3313,13 +3446,16 @@ public class TargetInfoHud {
                     .withStyle(ChatFormatting.GOLD));
         }
         List<Component> lines = new ArrayList<>(3);
-        if (authoritative instanceof Animal animal) {
-            if (animal.isInLove()) {
-                int loveTicks = animal.getInLoveTime();
-                String timer = loveTicks > 0 ? (" (" + formatEffectTicks(loveTicks) + ")") : "";
-                lines.add(Component.literal("♥ In Love" + timer).withStyle(ChatFormatting.LIGHT_PURPLE));
-            } else {
-                int age = animal.getAge();
+        boolean isInLove = false;
+        if (authoritative instanceof Animal animal && animal.isInLove()) {
+            isInLove = true;
+            int loveTicks = animal.getInLoveTime();
+            String timer = loveTicks > 0 ? (" (" + formatEffectTicks(loveTicks) + ")") : "";
+            lines.add(Component.literal("♥ In Love" + timer).withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        if (authoritative instanceof net.minecraft.world.entity.AgeableMob ageable) {
+            if (!isInLove && !ageable.isBaby()) {
+                int age = ageable.getAge();
                 if (age < 20 && JadeCompat.isServerConnected()) {
                     CuringProgressData jadeBreed = JADE_ENTITY_BREEDING.get(living.getId());
                     if (jadeBreed != null && (System.currentTimeMillis() - jadeBreed.updatedAtMs()) < 2500L) {
@@ -3332,8 +3468,6 @@ public class TargetInfoHud {
                             .withStyle(ChatFormatting.GRAY));
                 }
             }
-        }
-        if (authoritative instanceof net.minecraft.world.entity.AgeableMob ageable) {
             if (ageable.isBaby() && isBabyGrowthPaused(ageable, living)) {
                 CLIENT_BABY_SEEN_MS.remove(living.getUUID());
                 lines.add(Component.literal("Baby Growth: Paused")
@@ -3416,9 +3550,304 @@ public class TargetInfoHud {
         return lines;
     }
 
+    private static List<ContentEntry> getVillagerInventoryEntries(LivingEntity living) {
+        if (!(living instanceof net.minecraft.world.entity.npc.villager.AbstractVillager)) {
+            return List.of();
+        }
+        Entity serverEntity = resolveServerEntityIfIntegrated(living);
+        LivingEntity authoritative = (serverEntity instanceof LivingEntity le) ? le : living;
+
+        List<ItemStack> rawItems = new ArrayList<>(8);
+        if (authoritative instanceof net.minecraft.world.entity.npc.villager.AbstractVillager villager) {
+            var inv = villager.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (!stack.isEmpty()) {
+                    rawItems.add(stack);
+                }
+            }
+        }
+        if (rawItems.isEmpty() && JadeCompat.isServerConnected()) {
+            List<ItemStack> synced = JADE_ENTITY_INVENTORY.get(living.getId());
+            if (synced != null) {
+                for (ItemStack stack : synced) {
+                    if (!stack.isEmpty()) {
+                        rawItems.add(stack);
+                    }
+                }
+            }
+        }
+        if (rawItems.isEmpty()) {
+            return List.of();
+        }
+        return buildUnmergedEntries(rawItems, 8);
+    }
+
+    private static @org.jspecify.annotations.Nullable List<ItemStack> decodeJadeItemStorageList(
+            ClientLevel level,
+            net.minecraft.nbt.CompoundTag tag
+    ) {
+        net.minecraft.nbt.Tag rawStorageTag = tag.contains("minecraft:item_storage")
+                ? tag.get("minecraft:item_storage")
+                : tag.get("jade:item_storage");
+        if (rawStorageTag == null) {
+            return null;
+        }
+        var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        List<ItemStack> parsedSlots = new ArrayList<>(8);
+        if (rawStorageTag instanceof net.minecraft.nbt.CompoundTag sTag) {
+            var groupsOpt = sTag.getList("value");
+            if (groupsOpt.isPresent()) {
+                for (int g = 0; g < groupsOpt.get().size(); g++) {
+                    var groupCompOpt = groupsOpt.get().getCompound(g);
+                    if (groupCompOpt.isEmpty()) continue;
+                    var viewsOpt = groupCompOpt.get().getList("views");
+                    if (viewsOpt.isEmpty()) continue;
+                    for (int v = 0; v < viewsOpt.get().size(); v++) {
+                        var itemCompOpt = viewsOpt.get().getCompound(v);
+                        if (itemCompOpt.isEmpty()) continue;
+                        ItemStack decoded = ItemStack.OPTIONAL_CODEC.parse(ops, itemCompOpt.get()).result().orElse(ItemStack.EMPTY);
+                        if (!decoded.isEmpty()) {
+                            var customData = decoded.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                            if (customData != null) {
+                                int jadeCount = customData.copyTag().getIntOr("__JadeCount", 0);
+                                if (jadeCount > 0) {
+                                    decoded.setCount(jadeCount);
+                                    decoded.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                                }
+                            }
+                            parsedSlots.add(decoded);
+                        }
+                    }
+                }
+            }
+        } else if (rawStorageTag instanceof net.minecraft.nbt.ByteArrayTag storageBytes && storageBytes.getAsByteArray().length > 0) {
+            io.netty.buffer.ByteBuf rawBuf = io.netty.buffer.Unpooled.wrappedBuffer(storageBytes.getAsByteArray());
+            try {
+                net.minecraft.network.RegistryFriendlyByteBuf regBuf =
+                        new net.minecraft.network.RegistryFriendlyByteBuf(rawBuf, level.registryAccess());
+                Identifier.STREAM_CODEC.decode(regBuf);
+                int groupCount = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
+                for (int g = 0; g < groupCount; g++) {
+                    int viewCount = net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(regBuf);
+                    for (int v = 0; v < viewCount; v++) {
+                        ItemStack decoded = ItemStack.OPTIONAL_STREAM_CODEC.decode(regBuf);
+                        if (!decoded.isEmpty()) {
+                            var customData = decoded.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                            if (customData != null) {
+                                int jadeCount = customData.copyTag().getIntOr("__JadeCount", 0);
+                                if (jadeCount > 0) {
+                                    decoded.setCount(jadeCount);
+                                    decoded.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                                }
+                            }
+                            parsedSlots.add(decoded);
+                        }
+                    }
+                    if (regBuf.isReadable()) {
+                        boolean hasExtraData = regBuf.readBoolean();
+                        if (hasExtraData && regBuf.isReadable()) {
+                            net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG.decode(regBuf);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                rawBuf.release();
+            }
+        }
+        return parsedSlots;
+    }
+
+    private static BlockContentsInfo getEntityContainerContentsInfo(Entity entity, int maxContainerSlots, boolean exactSmallGui) {
+        if (entity instanceof net.minecraft.world.entity.vehicle.minecart.MinecartFurnace clientFurnaceCart) {
+            int fuelTicks = readMinecartFurnaceFuelTicks(clientFurnaceCart);
+            if (fuelTicks > 0) {
+                return new BlockContentsInfo(
+                        List.of(new ContentEntry(new ItemStack(Items.COAL), 1, 1)),
+                        Component.literal("Fuel: " + formatEffectTicks(fuelTicks)).withStyle(ChatFormatting.GOLD)
+                );
+            }
+            if (isMinecartFurnaceFueled(clientFurnaceCart)) {
+                return new BlockContentsInfo(
+                        List.of(new ContentEntry(new ItemStack(Items.COAL), 1, 1)),
+                        Component.literal("Fuel: Active").withStyle(ChatFormatting.GOLD)
+                );
+            }
+            return null;
+        }
+        if (!(entity instanceof net.minecraft.world.Container clientContainer)) {
+            return null;
+        }
+        Entity serverEntity = resolveServerEntityIfIntegrated(entity);
+        net.minecraft.world.Container authContainer = (serverEntity instanceof net.minecraft.world.Container sc) ? sc : clientContainer;
+
+        int slotCount = authContainer.getContainerSize();
+        if (slotCount <= 0) {
+            return null;
+        }
+
+        List<ItemStack> allNonEmpty = new ArrayList<>();
+        int totalItems = 0;
+        boolean readFromAuthoritative = false;
+        for (int i = 0; i < slotCount; i++) {
+            ItemStack s = authContainer.getItem(i);
+            if (!s.isEmpty()) {
+                totalItems += s.getCount();
+                allNonEmpty.add(s);
+                readFromAuthoritative = true;
+            }
+        }
+        if (allNonEmpty.isEmpty() && JadeCompat.isServerConnected()) {
+            List<ItemStack> synced = JADE_ENTITY_INVENTORY.get(entity.getId());
+            if (synced != null) {
+                for (ItemStack s : synced) {
+                    if (!s.isEmpty()) {
+                        totalItems += s.getCount();
+                        allNonEmpty.add(s);
+                    }
+                }
+            }
+        }
+        if (allNonEmpty.isEmpty()) {
+            return null;
+        }
+
+        // Exact 5-slot Hopper layout for Hopper Minecarts (when exact slot positions are available)
+        if (exactSmallGui && slotCount == 5 && (readFromAuthoritative || Minecraft.getInstance().getSingleplayerServer() != null)) {
+            Component label = Component.literal(totalItems + " items (" + allNonEmpty.size() + "/5)").withStyle(ChatFormatting.GRAY);
+            return new BlockContentsInfo(ContainerGuiLayout.HOPPER, buildExactSlotEntries(authContainer, 5), label, 0.0f, 0.0f);
+        }
+
+        if (maxContainerSlots <= 0) {
+            return null;
+        }
+
+        List<ContentEntry> allMerged = mergeItemStacks(allNonEmpty);
+        boolean hasOverflow = allMerged.size() > maxContainerSlots;
+        List<ContentEntry> visibleMerged = hasOverflow ? allMerged.subList(0, maxContainerSlots) : allMerged;
+
+        int totalOccupiedStacks = 0;
+        for (ContentEntry entry : allMerged) {
+            totalOccupiedStacks += entry.occupiedStacks();
+        }
+
+        Component label;
+        if (allMerged.size() == 1) {
+            ContentEntry only = allMerged.getFirst();
+            String prefix = only.totalCount() != 1 ? (only.totalCount() + "x ") : "";
+            label = Component.literal(prefix + only.stack().getHoverName().getString()).withStyle(ChatFormatting.GRAY);
+        } else {
+            label = Component.literal(totalItems + " items (" + totalOccupiedStacks + " stacks)").withStyle(ChatFormatting.GRAY);
+        }
+        return new BlockContentsInfo(ContainerGuiLayout.GENERIC, visibleMerged, List.of(label), 0.0f, 0.0f, hasOverflow);
+    }
+
+    private static int readMinecartFurnaceFuelTicks(net.minecraft.world.entity.vehicle.minecart.MinecartFurnace clientCart) {
+        Entity serverEntity = resolveServerEntityIfIntegrated(clientCart);
+        net.minecraft.world.entity.vehicle.minecart.MinecartFurnace authCart =
+                (serverEntity instanceof net.minecraft.world.entity.vehicle.minecart.MinecartFurnace sc) ? sc : clientCart;
+        try {
+            java.lang.reflect.Field f = net.minecraft.world.entity.vehicle.minecart.MinecartFurnace.class.getDeclaredField("fuel");
+            f.setAccessible(true);
+            return f.getInt(authCart);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean isMinecartFurnaceFueled(net.minecraft.world.entity.vehicle.minecart.MinecartFurnace cart) {
+        try {
+            for (java.lang.reflect.Field f : net.minecraft.world.entity.vehicle.minecart.MinecartFurnace.class.getDeclaredFields()) {
+                if (net.minecraft.network.syncher.EntityDataAccessor.class.isAssignableFrom(f.getType())) {
+                    f.setAccessible(true);
+                    var accessor = (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) f.get(null);
+                    return Boolean.TRUE.equals(cart.getEntityData().get(accessor));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static BlockContentsInfo getChestedMountContentsInfo(LivingEntity living, int maxContainerSlots) {
+        if (!(living instanceof net.minecraft.world.entity.animal.equine.AbstractChestedHorse chestedHorse) || !chestedHorse.hasChest()) {
+            return null;
+        }
+        if (maxContainerSlots <= 0) {
+            return null;
+        }
+        Entity serverEntity = resolveServerEntityIfIntegrated(living);
+        LivingEntity authHorse = (serverEntity instanceof LivingEntity le) ? le : living;
+
+        List<ItemStack> allNonEmpty = new ArrayList<>();
+        int totalItems = 0;
+
+        // Read chest slots (indices >= 2; index 0 is saddle, index 1 is body armor) from AbstractHorse.inventory
+        for (Class<?> cls = authHorse.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+            boolean foundInv = false;
+            for (java.lang.reflect.Field f : cls.getDeclaredFields()) {
+                if (net.minecraft.world.SimpleContainer.class.isAssignableFrom(f.getType())) {
+                    try {
+                        f.setAccessible(true);
+                        if (f.get(authHorse) instanceof net.minecraft.world.SimpleContainer inv) {
+                            foundInv = true;
+                            for (int i = 2; i < inv.getContainerSize(); i++) {
+                                ItemStack s = inv.getItem(i);
+                                if (!s.isEmpty()) {
+                                    totalItems += s.getCount();
+                                    allNonEmpty.add(s);
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    break;
+                }
+            }
+            if (foundInv) break;
+        }
+
+        if (allNonEmpty.isEmpty() && JadeCompat.isServerConnected()) {
+            List<ItemStack> synced = JADE_ENTITY_INVENTORY.get(living.getId());
+            if (synced != null) {
+                for (ItemStack s : synced) {
+                    if (!s.isEmpty()) {
+                        totalItems += s.getCount();
+                        allNonEmpty.add(s);
+                    }
+                }
+            }
+        }
+
+        if (allNonEmpty.isEmpty()) {
+            return null;
+        }
+
+        List<ContentEntry> allMerged = mergeItemStacks(allNonEmpty);
+        boolean hasOverflow = allMerged.size() > maxContainerSlots;
+        List<ContentEntry> visibleMerged = hasOverflow ? allMerged.subList(0, maxContainerSlots) : allMerged;
+
+        int totalOccupiedStacks = 0;
+        for (ContentEntry entry : allMerged) {
+            totalOccupiedStacks += entry.occupiedStacks();
+        }
+
+        Component label;
+        if (allMerged.size() == 1) {
+            ContentEntry only = allMerged.getFirst();
+            String prefix = only.totalCount() != 1 ? (only.totalCount() + "x ") : "";
+            label = Component.literal(prefix + only.stack().getHoverName().getString()).withStyle(ChatFormatting.GRAY);
+        } else {
+            label = Component.literal(totalItems + " items (" + totalOccupiedStacks + " stacks)").withStyle(ChatFormatting.GRAY);
+        }
+        return new BlockContentsInfo(ContainerGuiLayout.GENERIC, visibleMerged, List.of(label), 0.0f, 0.0f, hasOverflow);
+    }
+
     // =========================================================================
-// SHARED TOOLTIP & BAR RENDER HELPERS
-// =========================================================================
+    // SHARED TOOLTIP & BAR RENDER HELPERS
+    // =========================================================================
     private static int morphWidth(int targetW) {
         long now = System.currentTimeMillis();
         float dt = (lastFrameMs == 0L) ? 0.016f : Math.clamp((now - lastFrameMs) / 1000.0f, 0.001f, 0.1f);

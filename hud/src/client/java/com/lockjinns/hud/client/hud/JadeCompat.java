@@ -53,7 +53,8 @@ public final class JadeCompat {
             "animal_owner",
             "mob_breeding",
             "mob_growth",
-            "next_entity_drop"
+            "next_entity_drop",
+            "item_storage"
     );
     private static final StreamCodec<ByteBuf, Object> JADE_PRIMITIVE_CODEC = new StreamCodec<>() {
         @Override
@@ -178,13 +179,22 @@ public final class JadeCompat {
                         }
 
                         boolean isEntityPayload = false;
+                        boolean hasSharedStorageKey = false;
                         for (String key : tag.keySet()) {
                             int colonIdx = key.indexOf(':');
                             String path = colonIdx >= 0 ? key.substring(colonIdx + 1) : key;
-                            if (WANTED_ENTITY_PROVIDER_PATHS.contains(path)) {
+                            if ("item_storage".equals(path)) {
+                                hasSharedStorageKey = true;
+                            } else if (WANTED_ENTITY_PROVIDER_PATHS.contains(path)) {
                                 isEntityPayload = true;
                                 break;
                             }
+                        }
+                        if (!isEntityPayload && hasSharedStorageKey
+                                && lastRequestedEntityId != null
+                                && (System.currentTimeMillis() - lastEntityRequestTimeMs) < 1500L
+                                && (lastRequestedPos == null || lastEntityRequestTimeMs >= lastRequestTimeMs)) {
+                            isEntityPayload = true;
                         }
                         if (isEntityPayload) {
                             if (lastRequestedEntityId != null) {
@@ -238,6 +248,7 @@ public final class JadeCompat {
         NEARBY_SYNCED_AT_MS.clear();
         nearbyScanCursor = 0;
         lastBackgroundSyncMs = 0L;
+        TargetInfoHud.clearJadeCaches();
     }
 
     public static void requestEntityIfNeeded(Entity entity) {

@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.8.6-alpha
+
+### Added
+
+* **Villager Inventory Target HUD & Keybind:** Added live internal inventory slot rendering for Villagers
+  (`AbstractVillager`) in `TargetInfoHud` (supporting both singleplayer integrated servers and Jade's
+  `minecraft:item_storage` entity provider), along with a `Villager Inventory` toggle, a `Toggle` / `Hold` keybind mode
+  setting, and a configurable keybind (` ` ` by default) (`HudConfig.java`, `HudConfigScreen.java`, `LockHudClient.java
+  `, `TargetInfoHud.java`, `JadeCompat.java`).
+* **Container Entity, Furnace Minecart & Chested Mount Previews:** Added stored contents and fuel previews in
+  `TargetInfoHud` for `MinecartChest`, `MinecartHopper` (with exact 5-slot layout when `Exact GUI Slots` is enabled),
+  `ChestBoat`/`ChestRaft`, `MinecartFurnace` (remaining fuel timer/active status), and chested mounts (`Donkey`, `Mule`,
+  `Llama` via `AbstractChestedHorse`) (`TargetInfoHud.java`, `JadeCompat.java`).
+
+### Fixed
+
+* **Villager Breeding Cooldown HUD Display:** Moved breeding cooldown resolution in `TargetInfoHud.getAnimalStatusLines`
+  from `Animal` to `AgeableMob` so Villager breeding cooldowns render properly in both singleplayer (via integrated
+  server entity age) and multiplayer servers with Jade (`minecraft:mob_breeding`) (`TargetInfoHud.java`).
+* **Inventory-to-Container Quick-Move Matching:** Copied the anchor `ItemStack` before iterating over slots in
+  `InventorySortingHandler.quickMoveMatchingStacks` and aligned `matchesQuickMoveStack` component checks so
+  Shift-clicking moves all matching stacks from player inventory to containers at once (`InventorySortingHandler.java`).
+
 ## v0.8.5-alpha
 
 ### Changed

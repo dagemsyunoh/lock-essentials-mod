@@ -35,6 +35,9 @@ import net.minecraft.client.renderer.RenderPipelines;
 //?}
 
 public class LockHudClient implements ClientModInitializer {
+    public static final net.minecraft.client.KeyMapping.Category HUD_KEY_CATEGORY =
+            net.minecraft.client.KeyMapping.Category.register(Identifier.fromNamespaceAndPath("lock-hud", "general"));
+    public static net.minecraft.client.KeyMapping villagerInventoryKey;
     private static java.lang.reflect.Field bossOverlayRefField = null;
     private static java.lang.reflect.Field bossEventsMapField = null;
     private static boolean bossBarFieldsChecked = false;
@@ -231,6 +234,13 @@ public class LockHudClient implements ClientModInitializer {
         initialized = true;
 
         LockConfigRegistry.register(HudConfigScreen.PROVIDER);
+        villagerInventoryKey = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(
+                new net.minecraft.client.KeyMapping(
+                        "key.lock-hud.villager_inventory",
+                        com.mojang.blaze3d.platform.InputConstants.KEY_GRAVE,
+                        HUD_KEY_CATEGORY
+                )
+        );
         BookshelfInspectorCompat.registerPayloads();
         JadeCompat.registerPayloads();
 
@@ -263,6 +273,7 @@ public class LockHudClient implements ClientModInitializer {
             PickupNotifierHud.tick(client);
             HeldItemTooltipHud.tick(client);
             NotificationWarningHud.tick(client);
+            TargetInfoHud.tickVillagerInventoryKeybind(client, villagerInventoryKey);
             TargetInfoHud.tickCache(client);
             BookshelfInspectorCompat.tick(client);
             JadeCompat.tick(client);

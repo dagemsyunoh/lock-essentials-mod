@@ -170,6 +170,8 @@ public class HudConfig {
     public int targetContainerMaxSlots = 9;
     public boolean targetShowModName = true;
     public boolean targetShowEntities = true;
+    public boolean targetShowVillagerInventory = true;
+    public boolean targetVillagerInventoryHoldMode = false;
     public boolean targetEntityUseHearts = false;
     public int targetHealthDividerPercent = 20;
     public boolean targetHostilityBarColors = true;
@@ -198,6 +200,9 @@ public class HudConfig {
                     }
                     if (!rawJson.contains("\"inventoryWarningVolume\"")) {
                         loaded.inventoryWarningVolume = 85;
+                    }
+                    if (!rawJson.contains("\"targetShowVillagerInventory\"")) {
+                        loaded.targetShowVillagerInventory = true;
                     }
                     INSTANCE = loaded;
                 }

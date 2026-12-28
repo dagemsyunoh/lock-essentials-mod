@@ -782,20 +782,23 @@ public final class InventorySortingHandler {
         if (!candidate.is(anchor.getItem())) {
             return false;
         }
-        var anchorStored = anchor.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
-        if (anchorStored != null) {
-            return Objects.equals(anchorStored, candidate.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS));
+        if (anchor.is(net.minecraft.world.item.Items.ENCHANTED_BOOK)
+                || anchor.has(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            return Objects.equals(
+                    anchor.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS),
+                    candidate.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)
+            );
         }
-        var anchorEnchants = anchor.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
-        if (anchorEnchants != null && !anchorEnchants.isEmpty()) {
-            return Objects.equals(anchorEnchants, candidate.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS));
+        if (anchor.isDamageableItem()) {
+            var aEnch = anchor.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+            var cEnch = candidate.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+            return Objects.equals(aEnch, cEnch);
         }
-        var candidateEnchants = candidate.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
-        return candidateEnchants == null || candidateEnchants.isEmpty();
+        return ItemStack.isSameItemSameComponents(anchor, candidate);
     }
 
     private static void quickMoveMatchingStacks(MultiPlayerGameMode gm, AbstractContainerMenu menu, LocalPlayer player, Inventory playerInv, Slot anchorSlot) {
-        ItemStack anchorStack = anchorSlot.getItem();
+        ItemStack anchorStack = anchorSlot.getItem().copy();
         boolean sourceInPlayer = isPlayerSlot(anchorSlot, playerInv);
         SlotLockingHandler.UnlockedCapacityTracker tracker = sourceInPlayer
                 ? null
