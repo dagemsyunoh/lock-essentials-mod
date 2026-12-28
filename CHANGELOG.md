@@ -9,10 +9,11 @@
   `minecraft:item_storage` entity provider), along with a `Villager Inventory` toggle, a `Toggle` / `Hold` keybind mode
   setting, and a configurable keybind (` ` ` by default) (`HudConfig.java`, `HudConfigScreen.java`, `LockHudClient.java
   `, `TargetInfoHud.java`, `JadeCompat.java`).
-* **Container Entity, Furnace Minecart & Chested Mount Previews:** Added stored contents and fuel previews in
-  `TargetInfoHud` for `MinecartChest`, `MinecartHopper` (with exact 5-slot layout when `Exact GUI Slots` is enabled),
-  `ChestBoat`/`ChestRaft`, `MinecartFurnace` (remaining fuel timer/active status), and chested mounts (`Donkey`, `Mule`,
-  `Llama` via `AbstractChestedHorse`) (`TargetInfoHud.java`, `JadeCompat.java`).
+* **Container Entity, Furnace Minecart & Chested Mount Previews:** Added stored contents, fuel previews, and a matching
+  16×16 left item icon layout in `TargetInfoHud` for `MinecartChest`, `MinecartHopper` (with exact 5-slot layout when
+  `Exact GUI Slots` is enabled), `ChestBoat`/`ChestRaft`, `MinecartFurnace` (remaining fuel timer/active status),
+  non-living entities (`ItemFrame`, `Painting`, `PrimedTnt`, `EndCrystal`, `ItemEntity`), and chested mounts (`Donkey`,
+  `Mule`, `Llama` via `AbstractChestedHorse`) (`TargetInfoHud.java`, `JadeCompat.java`).
 
 ### Fixed
 

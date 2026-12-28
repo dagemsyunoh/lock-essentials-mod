@@ -2823,6 +2823,9 @@ public class TargetInfoHud {
             if (entity instanceof net.minecraft.world.Container) {
                 JadeCompat.requestEntityIfNeeded(entity);
             }
+            ItemStack iconStack = resolveNonLivingEntityIcon(entity);
+            boolean hasIcon = !iconStack.isEmpty();
+
             com.lockjinns.hud.client.config.BlockContentsDisplayMode contentsMode =
                     (cfg.targetBlockContentsMode != null)
                             ? cfg.targetBlockContentsMode
@@ -2868,6 +2871,7 @@ public class TargetInfoHud {
 
             Component titleComp = Component.literal(entityName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
             int pad = 6;
+            int iconAreaW = hasIcon ? 22 : 0;
             int maxW = font.width(titleComp);
             for (Component c : extraLines) {
                 maxW = Math.max(maxW, font.width(c));
@@ -2884,20 +2888,25 @@ public class TargetInfoHud {
             int footerH = extraLines.isEmpty() ? 0 : (extraLines.size() * 10 - 1);
             int totalBodyH = titleH + (contentsH + footerH > 0 ? (2 + contentsH + footerH) : 0);
 
-            int targetW = Math.max(88, pad * 2 + maxW);
-            int targetH = pad * 2 + totalBodyH;
+            int targetW = Math.max(96, pad * 2 + iconAreaW + maxW);
+            int targetH = Math.max(hasIcon ? 28 : 20, pad * 2 + totalBodyH);
             int[] cardBounds = prepareTargetCard(graphics, cfg, targetW, targetH);
             int x = cardBounds[0];
             int y = cardBounds[1];
-            int cursorY = y + pad;
-            graphics.text(font, titleComp, x + pad, cursorY, 0xFFFFFFFF, true);
+            int panelH = cardBounds[3];
+            if (hasIcon) {
+                drawScaledItem(graphics, iconStack, x + pad, y + (panelH - 16) / 2, 1.0f);
+            }
+            int textX = x + pad + iconAreaW;
+            int cursorY = y + (panelH - totalBodyH) / 2;
+            graphics.text(font, titleComp, textX, cursorY, 0xFFFFFFFF, true);
             cursorY += 12;
             if (showContentsIcon) {
-                renderBlockContentsGrid(graphics, x + pad, cursorY, entityContents);
+                renderBlockContentsGrid(graphics, textX, cursorY, entityContents);
                 cursorY += widgetH + 2;
             }
             for (Component c : extraLines) {
-                graphics.text(font, c, x + pad, cursorY, 0xFFFFFFFF, true);
+                graphics.text(font, c, textX, cursorY, 0xFFFFFFFF, true);
                 cursorY += 10;
             }
             return;
@@ -3741,6 +3750,34 @@ public class TargetInfoHud {
             label = Component.literal(totalItems + " items (" + totalOccupiedStacks + " stacks)").withStyle(ChatFormatting.GRAY);
         }
         return new BlockContentsInfo(ContainerGuiLayout.GENERIC, visibleMerged, List.of(label), 0.0f, 0.0f, hasOverflow);
+    }
+
+    private static ItemStack resolveNonLivingEntityIcon(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.item.ItemEntity itemEntity) {
+            ItemStack dropped = itemEntity.getItem();
+            if (!dropped.isEmpty()) {
+                return dropped.copyWithCount(1);
+            }
+        }
+        ItemStack pick = entity.getPickResult();
+        if (pick != null && !pick.isEmpty()) {
+            return pick;
+        }
+        return switch (entity) {
+            case net.minecraft.world.entity.decoration.GlowItemFrame _ -> new ItemStack(Items.GLOW_ITEM_FRAME);
+            case net.minecraft.world.entity.decoration.ItemFrame _ -> new ItemStack(Items.ITEM_FRAME);
+            case net.minecraft.world.entity.decoration.painting.Painting _ -> new ItemStack(Items.PAINTING);
+            case net.minecraft.world.entity.item.PrimedTnt _ -> new ItemStack(Items.TNT);
+            case net.minecraft.world.entity.boss.enderdragon.EndCrystal _ -> new ItemStack(Items.END_CRYSTAL);
+            case net.minecraft.world.entity.vehicle.minecart.MinecartChest _ -> new ItemStack(Items.CHEST_MINECART);
+            case net.minecraft.world.entity.vehicle.minecart.MinecartHopper _ -> new ItemStack(Items.HOPPER_MINECART);
+            case net.minecraft.world.entity.vehicle.minecart.MinecartFurnace _ -> new ItemStack(Items.FURNACE_MINECART);
+            case net.minecraft.world.entity.vehicle.minecart.MinecartTNT _ -> new ItemStack(Items.TNT_MINECART);
+            case net.minecraft.world.entity.vehicle.minecart.MinecartCommandBlock _ ->
+                    new ItemStack(Items.COMMAND_BLOCK_MINECART);
+            case net.minecraft.world.entity.vehicle.minecart.AbstractMinecart _ -> new ItemStack(Items.MINECART);
+            default -> ItemStack.EMPTY;
+        };
     }
 
     private static int readMinecartFurnaceFuelTicks(net.minecraft.world.entity.vehicle.minecart.MinecartFurnace clientCart) {
