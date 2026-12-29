@@ -1079,28 +1079,31 @@ public class TargetInfoHud {
         }
     }
 
+    private static boolean villagerInvWasKeyDown = false;
+
     public static void tickVillagerInventoryKeybind(Minecraft mc, net.minecraft.client.@org.jspecify.annotations.Nullable KeyMapping key) {
         if (key == null) return;
         HudConfig cfg = HudConfig.INSTANCE;
+        boolean noScreenOpen = mc.gui.screen() == null;
+        boolean isDown = noScreenOpen && !key.isUnbound() && com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                com.mojang.blaze3d.platform.InputConstants.getKey(key.saveString()).getValue()
+        );
+
+        // Drain vanilla KeyMapping click queue so it doesn't accumulate outside Freecam
+        //noinspection StatementWithEmptyBody
+        while (key.consumeClick()) {
+        }
+
         if (cfg.targetVillagerInventoryHoldMode) {
-            //noinspection StatementWithEmptyBody
-            while (key.consumeClick()) {
-            }
-            boolean noScreenOpen = mc.gui.screen() == null;
-            villagerInvHoldActive = noScreenOpen && !key.isUnbound() && com.mojang.blaze3d.platform.InputConstants.isKeyDown(
-                    com.mojang.blaze3d.platform.InputConstants.getKey(key.saveString()).getValue()
-            );
+            villagerInvHoldActive = isDown;
         } else {
             villagerInvHoldActive = false;
-            boolean toggled = false;
-            while (key.consumeClick()) {
+            if (isDown && !villagerInvWasKeyDown) {
                 cfg.targetShowVillagerInventory = !cfg.targetShowVillagerInventory;
-                toggled = true;
-            }
-            if (toggled) {
                 HudConfig.save();
             }
         }
+        villagerInvWasKeyDown = isDown;
     }
 
     private static boolean shouldShowVillagerInventory(HudConfig cfg) {

@@ -442,16 +442,16 @@ public class CustomHungerHud {
             }
             return halfHeart ? LAYER_HALF : LAYER_FULL;
         }
-        String hcPrefix = hardcore ? "hardcore_" : "";
+        String hcInfix = hardcore ? "hardcore_" : "";
         String sizeSuffix = halfHeart ? "half" : "full";
         if (player.hasEffect(MobEffects.WITHER)) {
-            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "withered_" + sizeSuffix);
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/withered_" + hcInfix + sizeSuffix);
         }
         if (player.hasEffect(MobEffects.POISON)) {
-            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "poisoned_" + sizeSuffix);
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/poisoned_" + hcInfix + sizeSuffix);
         }
         if (player.isFullyFrozen()) {
-            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/" + hcPrefix + "frozen_" + sizeSuffix);
+            return Identifier.fromNamespaceAndPath("lock-core", "hud/heart/frozen_" + hcInfix + sizeSuffix);
         }
         if (hardcore) {
             return halfHeart ? HEART_HARDCORE_HALF : HEART_HARDCORE_FULL;

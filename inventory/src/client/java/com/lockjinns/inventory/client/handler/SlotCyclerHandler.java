@@ -699,7 +699,7 @@ public final class SlotCyclerHandler {
             int max = onHand.getMaxDamage();
             int remaining = Math.max(0, max - onHand.getDamageValue());
             if ("PERCENTAGE".equals(mode)) {
-                int pct = Math.round(((float) remaining / (float) max) * 100.0f);
+                int pct = toFloorDurabilityPercent(remaining, max);
                 return String.valueOf(pct).length() * 4 + 3;
             }
             return (String.valueOf(remaining).length() + 1 + String.valueOf(max).length()) * 4 - 1;
@@ -786,7 +786,7 @@ public final class SlotCyclerHandler {
             float ratio = (float) remaining / (float) max;
             int color = ratio > 0.60f ? 0xFF55FF55 : (ratio > 0.25f ? 0xFFFFFF55 : 0xFFFF5555);
             if ("PERCENTAGE".equals(mode)) {
-                int pct = Math.round(ratio * 100.0f);
+                int pct = toFloorDurabilityPercent(remaining, max);
                 int estW = String.valueOf(pct).length() * 4 + 3;
                 int drawX = alignMode > 0 ? anchorX : (alignMode == 0 ? anchorX - estW / 2 : anchorX - estW);
                 com.lockjinns.core.render.NumberRenderer.drawTinyPercentLeftAligned(graphics, drawX, tinyY, pct, color);
@@ -801,6 +801,12 @@ public final class SlotCyclerHandler {
             int drawX = alignMode > 0 ? anchorX : (alignMode == 0 ? anchorX - estW / 2 : anchorX - estW);
             com.lockjinns.core.render.NumberRenderer.drawTinyMultiplierLeftAligned(graphics, drawX, tinyY, count, 0xFFFFFFFF);
         }
+    }
+
+    private static int toFloorDurabilityPercent(int remaining, int max) {
+        if (max <= 0 || remaining <= 0) return 0;
+        if (remaining >= max) return 100;
+        return (int) Math.floor((remaining * 100.0) / max);
     }
 
     private static List<ItemStack> buildColumnRing(Inventory inv, int hotbarCol, boolean bottomToTop, boolean skipEmpty) {

@@ -1,4 +1,32 @@
-# Changelog
+## v0.8.7-alpha
+
+### Added
+
+* **Redstone Overlay Show Leaves Toggle:** Added a `Show Leaves` config option (`redstoneOverlayShowLeaves`, enabled by
+  default) in `OverlaysConfig` and `OverlaysConfigScreen` so Leaves block distance and persistence overlays can be
+  toggled off in `RedstoneOverlayRenderer` with immediate section cache refresh (`OverlaysConfig.java`,
+  `OverlaysConfigScreen.java`, `RedstoneOverlayRenderer.java`).
+* **Equipment Durability Line in Tooltips:** Added a color-coded `Durability: remaining / max` line for damageable
+  equipment in `ItemTooltipRenderer.buildTooltipData` (shared across both inventory tooltips and held-item tooltips)
+  while deduplicating vanilla's `F3 + H` durability line (`ItemTooltipRenderer.java`).
+
+### Fixed
+
+* **Villager Inventory Keybind & Jade Entity Sync in Freecam:** Switched `TargetInfoHud.tickVillagerInventoryKeybind` to
+  direct `InputConstants.isKeyDown` rising-edge polling so Toggle and Hold keybinds work while Freecam's input freeze is
+  active, and updated `JadeCompat` to prioritize active entity `item_storage` responses and skip frozen-player block
+  raycasts while targeting entities (`TargetInfoHud.java`, `JadeCompat.java`).
+* **Floor-Rounded Durability Percentages:** Replaced `Math.round` with floor rounding (`toFloorDurabilityPercent`)
+  across
+  `EquipmentDurabilityHud` and `SlotCyclerHandler` so slightly damaged armor and tools display `99%` instead of
+  rounding up to `100%` (`EquipmentDurabilityHud.java`, `SlotCyclerHandler.java`).
+* **Hardcore Status Heart Sprite Paths:** Fixed `CustomHealthHud.HeartKind.getSprite` and
+  `CustomHungerHud.resolvePreviewHeartSprite` to format status heart sprite paths as `<status>_hardcore_<full|half>`
+  (e.g., `withered_hardcore_full`, `poisoned_hardcore_full`, `absorbing_hardcore_full`, `frozen_hardcore_full`) instead
+  of `hardcore_<status>_<full|half>` so hardcore status hearts and health gain previews no longer render as missing
+  textures (`CustomHealthHud.java`, `CustomHungerHud.java`).
+
+---
 
 ## v0.8.6-alpha
 

@@ -192,8 +192,7 @@ public final class JadeCompat {
                         }
                         if (!isEntityPayload && hasSharedStorageKey
                                 && lastRequestedEntityId != null
-                                && (System.currentTimeMillis() - lastEntityRequestTimeMs) < 1500L
-                                && (lastRequestedPos == null || lastEntityRequestTimeMs >= lastRequestTimeMs)) {
+                                && (System.currentTimeMillis() - lastEntityRequestTimeMs) < 600L) {
                             isEntityPayload = true;
                         }
                         if (isEntityPayload) {
@@ -296,6 +295,10 @@ public final class JadeCompat {
             return;
         }
 
+        if (lastRequestedEntityId != null && (System.currentTimeMillis() - lastEntityRequestTimeMs) < 350L) {
+            lastRequestedPos = null;
+            return;
+        }
         Entity camera = mc.getCameraEntity();
         if (camera == null) {
             return;

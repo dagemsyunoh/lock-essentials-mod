@@ -49,6 +49,7 @@ public class OverlaysConfig {
     public boolean redstoneOverlayEnabled = false;
     public boolean redstoneKeybindEnabled = true;
     public boolean redstoneOverlayAutoOnRedstoneItem = true;
+    public boolean redstoneOverlayShowLeaves = true;
     public int redstoneOverlayOpacity = 85;
     public int redstoneOverlayRange = 32;
 
@@ -154,6 +155,9 @@ public class OverlaysConfig {
                 String rawJson = Files.readString(CONFIG_PATH);
                 OverlaysConfig loaded = GSON.fromJson(rawJson, OverlaysConfig.class);
                 if (loaded != null) {
+                    if (!rawJson.contains("\"redstoneOverlayShowLeaves\"")) {
+                        loaded.redstoneOverlayShowLeaves = true;
+                    }
                     if (!rawJson.contains("\"projectileTrajectoryEnabled\"")) {
                         loaded.projectileTrajectoryEnabled = true;
                         loaded.projectileTrajectoryOnlyWhenAiming = true;

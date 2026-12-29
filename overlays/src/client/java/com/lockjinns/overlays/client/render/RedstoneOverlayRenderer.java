@@ -88,6 +88,7 @@ public class RedstoneOverlayRenderer {
     private static final Map<Identifier, net.minecraft.client.renderer.texture.TextureAtlasSprite> SPRITE_CACHE = new ConcurrentHashMap<>();
     private static ClientLevel lastLevel = null;
     private static BlockPos lastOrigin = null;
+    private static boolean lastShowLeaves = true;
 
     public static void clearCache() {
         SECTION_CACHE.clear();
@@ -157,9 +158,10 @@ public class RedstoneOverlayRenderer {
             return;
         }
 
-        if (level != lastLevel) {
+        if (level != lastLevel || cfg.redstoneOverlayShowLeaves != lastShowLeaves) {
             clearCache();
             lastLevel = level;
+            lastShowLeaves = cfg.redstoneOverlayShowLeaves;
         }
 
         BlockPos origin = player.blockPosition();
@@ -1947,7 +1949,11 @@ public class RedstoneOverlayRenderer {
             case TripWireHookBlock _ -> collectTripWireHookQuads(mc, state, x, y, z, out);
             case NoteBlock _ -> collectNoteBlockQuads(mc, level, pos, state, x, y, z, out);
             case ScaffoldingBlock _ -> collectScaffoldingQuads(mc, state, x, y, z, out);
-            case LeavesBlock _ -> collectLeavesQuads(mc, level, pos, state, x, y, z, out);
+            case LeavesBlock _ -> {
+                if (OverlaysConfig.INSTANCE.redstoneOverlayShowLeaves) {
+                    collectLeavesQuads(mc, level, pos, state, x, y, z, out);
+                }
+            }
             default -> {
                 if (state.is(Blocks.IRON_DOOR) && block instanceof DoorBlock) {
                     collectIronDoorQuads(mc, level, pos, state, x, y, z, out);

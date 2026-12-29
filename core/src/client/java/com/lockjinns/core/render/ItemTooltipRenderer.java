@@ -87,6 +87,16 @@ public final class ItemTooltipRenderer {
                     maxAbsorptionName
             );
         }
+        if (stack.isDamageableItem() && stack.getMaxDamage() > 0) {
+            int max = stack.getMaxDamage();
+            int remaining = Math.max(0, max - stack.getDamageValue());
+            float ratio = (float) remaining / (float) max;
+            ChatFormatting durColor = ratio > 0.60f
+                    ? ChatFormatting.GREEN
+                    : (ratio > 0.25f ? ChatFormatting.YELLOW : ChatFormatting.RED);
+            extra.add(Component.literal("Durability: ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(remaining + " / " + max).withStyle(durColor)));
+        }
         if (appendedExtraLines != null && !appendedExtraLines.isEmpty()) {
             extra.addAll(appendedExtraLines);
         }
@@ -234,6 +244,9 @@ public final class ItemTooltipRenderer {
                 if (seenProjectileLine) continue;
                 seenProjectileLine = true;
             }
+            if (isDurabilityTooltipLine(line)) {
+                continue;
+            }
             if (suppressContainerText && isContainerSummaryLine(line)) {
                 continue;
             }
@@ -277,6 +290,15 @@ public final class ItemTooltipRenderer {
         }
         String trimmed = ChatFormatting.stripFormatting(line.getString()).trim();
         return trimmed.matches("^\\d+/\\d+\\s*\\(\\d+(?:\\.\\d+)?%\\)$") || trimmed.contains("/64 (");
+    }
+
+    public static boolean isDurabilityTooltipLine(Component line) {
+        if (line.getContents() instanceof TranslatableContents tc
+                && "item.durability".equals(tc.getKey())) {
+            return true;
+        }
+        String plain = ChatFormatting.stripFormatting(line.getString()).trim();
+        return plain.startsWith("Durability:");
     }
 
     public static int computeFoodStatsHeight(FoodStats stats) {

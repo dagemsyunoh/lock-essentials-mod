@@ -280,9 +280,20 @@ public class CustomHealthHud {
 
         public Identifier getSprite(boolean hardcore, boolean halfHeart, boolean blinking) {
             String base = (halfHeart && this.hasHalf) ? this.halfName : this.fullName;
-            String hcPrefix = (hardcore && this != CONTAINER) ? "hardcore_" : "";
             String blinkSuffix = blinking ? "_blinking" : "";
-            String path = "hud/heart/" + hcPrefix + base + blinkSuffix;
+            String nameWithHardcore;
+            if (!hardcore || this == CONTAINER) {
+                nameWithHardcore = base;
+            } else if (this == NORMAL) {
+                nameWithHardcore = "hardcore_" + base;
+            } else {
+                // Status hearts use <status>_hardcore_<full|half> (e.g., withered_hardcore_full)
+                int underscoreIdx = base.indexOf('_');
+                nameWithHardcore = underscoreIdx >= 0
+                        ? (base.substring(0, underscoreIdx) + "_hardcore" + base.substring(underscoreIdx))
+                        : ("hardcore_" + base);
+            }
+            String path = "hud/heart/" + nameWithHardcore + blinkSuffix;
             boolean hasCustomSprite = !blinking && (
                     (!halfHeart && this != CONTAINER)
                             || (halfHeart && (this == ABSORBING || this == POISONED || this == WITHERED || this == FROZEN))

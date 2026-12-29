@@ -631,7 +631,7 @@ public class EquipmentDurabilityHud {
             float ratio = (float) remaining / (float) max;
             if ("PERCENTAGE".equals(displayModeName)) {
                 type = EntryType.PERCENT;
-                value = Math.round(ratio * 100.0f);
+                value = toFloorDurabilityPercent(remaining, max);
             } else {
                 type = EntryType.RAW;
                 value = remaining;
@@ -684,9 +684,8 @@ public class EquipmentDurabilityHud {
         if (offHand.isDamageableItem() && cfg.durabilityDisplayMode != DurabilityDisplayMode.ICON_ONLY) {
             int max = offHand.getMaxDamage();
             int remaining = Math.max(0, max - offHand.getDamageValue());
-            float ratio = (float) remaining / (float) max;
             if (cfg.durabilityDisplayMode == DurabilityDisplayMode.PERCENTAGE) {
-                return estimateTinyWidth(Math.round(ratio * 100.0f), 0, EntryType.PERCENT);
+                return estimateTinyWidth(toFloorDurabilityPercent(remaining, max), 0, EntryType.PERCENT);
             }
             return estimateTinyWidth(remaining, max, EntryType.RAW);
         }
@@ -729,10 +728,16 @@ public class EquipmentDurabilityHud {
         EntryType type = (cfg.durabilityDisplayMode == DurabilityDisplayMode.PERCENTAGE)
                 ? EntryType.PERCENT
                 : EntryType.RAW;
-        int val = (type == EntryType.PERCENT) ? Math.round(ratio * 100.0f) : remaining;
+        int val = (type == EntryType.PERCENT) ? toFloorDurabilityPercent(remaining, max) : remaining;
         int secVal = (type == EntryType.RAW) ? max : 0;
         int color = cfg.durabilityColorCoded ? getDurabilityColor(ratio) : 0xFFFFFFFF;
         return new HudEntry(stack, val, secVal, type, color, true, false);
+    }
+
+    private static int toFloorDurabilityPercent(int remaining, int max) {
+        if (max <= 0 || remaining <= 0) return 0;
+        if (remaining >= max) return 100;
+        return (int) Math.floor((remaining * 100.0) / max);
     }
 
     private static int countTotalTotems(LocalPlayer player) {
